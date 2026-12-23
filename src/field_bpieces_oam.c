@@ -159,6 +159,14 @@ static void frameObjsFill(CtFrameObjs* fo, const CtBattleHost* live, const uint8
 }
 
 
+extern int8_t o5cmbOf[CT_FRAME_PIECES_MAX];
+static struct { long n, same, twin, other, noPlace, noList, cntBad; } o5[CT_BPCLS_N]; static long o5pic, o5picBad; static int o5say;
+static void o5End(void) {
+  static const char* const N[CT_BPCLS_N] = { "none", "pc", "enemy", "dissolve", "icon", "fx", "popup", "shadow", "trail", "cloud", "bracket", "hand" };
+  printf("o5list pictures %ld with a difference %ld", o5pic, o5picBad);
+  for (int c = 0; c < CT_BPCLS_N; c++) if (o5[c].n) printf(" | %s %ld same %ld twin %ld other %ld noplace %ld nolist %ld", N[c], o5[c].n, o5[c].same, o5[c].twin, o5[c].other, o5[c].noPlace, o5[c].noList);
+  printf("\n");
+}
 int CtBattlePiecesFromOam(CtFramePieces* fp, CtFrameObjs* fo, const uint8_t* pcls, const CtBattleHost* live,
                           const CtBattleHost* shown, int* kept) {
   if (kept) *kept = 0;
@@ -174,7 +182,8 @@ int CtBattlePiecesFromOam(CtFramePieces* fp, CtFrameObjs* fo, const uint8_t* pcl
   CtBattleOamEnt ent[128]; uint8_t used[128], entIdx[128]; int ne = 0;
   for (int e = 127; e >= 0; e--) if (CtBattleOamEntryAt(live, img, tags, e, &ent[ne])) entIdx[ne++] = (uint8_t)e;
   memset(used, 0, sizeof used);
-  int nsw = 0, nkeep = 0;
+  int nsw = 0, nkeep = 0, o5bad = 0; static int o5ord[CT_BPCLS_N][13]; memset(o5ord, 0, sizeof o5ord);
+  if (!o5pic++) atexit(o5End);
   for (int i = 0; i < fp->n; i++) {
     CtFramePiece* p = &fp->e[i];
     if (p->kind != CT_PIECE_OBJ) continue;
@@ -188,6 +197,13 @@ int CtBattlePiecesFromOam(CtFramePieces* fp, CtFrameObjs* fo, const uint8_t* pcl
           || ((en->attr >> 6) & 1) != p->hflip || ((en->attr >> 7) & 1) != p->vflip) continue;
       k = j;
     }
+    { const int m = o5cmbOf[i], mc = m < 0 ? 0 : m + 1, want = o5ord[ecls][mc]++; int l = -1, seen = 0;
+      for (int j = 0; j < ne && l < 0; j++) if (ent[j].cls == ecls && (m < 0 || ent[j].cmb == m) && seen++ == want) l = j;
+      o5[cls].n++;
+      if (k < 0) o5[cls].noPlace++; else if (l < 0) o5[cls].noList++; else if (l == k) o5[cls].same++;
+      else if (ent[l].name == ent[k].name && ent[l].attr == ent[k].attr && ent[l].x == ent[k].x && ent[l].y == ent[k].y) o5[cls].twin++;
+      else o5[cls].other++;
+      if (l != k) { o5bad = 1; if (o5say++ < 12) fprintf(stderr, "o5diff b%d cls %d cmb %d ord %d piece %d,%d s%d | place e%d | list e%d at %d,%d name %03X\n", live->frames, cls, m, want, p->x, p->y, p->size, k < 0 ? -1 : entIdx[k], l < 0 ? -1 : entIdx[l], l < 0 ? 0 : ent[l].x, l < 0 ? 0 : ent[l].y, l < 0 ? 0 : ent[l].name); } }
     if (k < 0 || painterOnly(cls, &ent[k], shown)) { nkeep++; kCls[cls]++; continue; }
     used[k] = 1;
     if (trace) {                                           // (the painter's piece against the entry's: what moves)
@@ -207,6 +223,7 @@ int CtBattlePiecesFromOam(CtFramePieces* fp, CtFrameObjs* fo, const uint8_t* pcl
     p->src = CT_PIECE_SRC_OBJS; p->obj = entIdx[k];       // (its pixels, palette and priority: fo's entry)
     nsw++;
   }
+  o5picBad += o5bad;
   if (kept) *kept = nkeep;
   if (trace) {                                             // CT_BATTLE_PIECES_SRCTRACE: one line a picture
     static const char* const kName[CT_BPCLS_N] = { "none", "pc", "enemy", "dissolve", "icon", "fx", "popup", "shadow",

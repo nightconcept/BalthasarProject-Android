@@ -227,6 +227,7 @@ static int g_bDrawOnly = -1;      // -1 = draw everyone; else only this combatan
 static CtFramePiece* g_bRecCur;                     // the piece being recorded (NULL: none)
 // (the pieces check's bookkeeping, battle_pieces_cmp.h: what drew each piece -- the game reads none of it)
 static int g_bPieceCls;
+int8_t o5cmbOf[CT_FRAME_PIECES_MAX];
 static uint8_t g_bPieceClsOf[CT_FRAME_PIECES_MAX];
 const uint8_t* CtBattlePieceClasses(void) { return g_bPieceClsOf; }
 #define BPCLS_CALL(c, call) do { const int k_ = g_bPieceCls; g_bPieceCls = (c); call; g_bPieceCls = k_; } while (0)
@@ -235,7 +236,7 @@ static CtFramePiece* bpNew(CtFramePieces* fp, int kind) {
   if (fp->n >= CT_FRAME_PIECES_MAX) {
     static int warned; if (!warned) { warned = 1; fprintf(stderr, "battle pieces: list full (%d)\n", CT_FRAME_PIECES_MAX); }
     return NULL; }
-  g_bPieceClsOf[fp->n] = (uint8_t)g_bPieceCls;
+  g_bPieceClsOf[fp->n] = (uint8_t)g_bPieceCls; o5cmbOf[fp->n] = (int8_t)g_bDrawOnly;
   CtFramePiece* p = &fp->e[fp->n++];
   memset(p, 0, sizeof *p);
   p->kind = (uint8_t)kind;

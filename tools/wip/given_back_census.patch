@@ -1,0 +1,69 @@
+diff --git a/src/field.c b/src/field.c
+index 99eec5e..531ff3a 100644
+--- a/src/field.c
++++ b/src/field.c
+@@ -3449,6 +3449,7 @@ int main(int argc, char** argv) {
+           fm->fb = hd->under; fieldOverSprites(fm, map, hd->cover); fm->fb = fb;
+         }
+       }
++      { extern int cz_frame, cz_l; cz_frame = fm->frameNo; const uint8_t* w7 = CtSceneMem7E(fm->f.vm); cz_l = w7[0x100]|w7[0x101]<<8; }
+       fieldOamDraw(&fo, fm->fb, fm->front, fm->wideW > CAMW ? fm->wideX : 0, fm->fillHold - 1, fm->winOn, &oStenSrc, fm->mot, &g_frameWin, &cen, hd);
+       fm->occlCut = cen.cut; fm->occlWin = cen.win; fm->occlDrawn = cen.drawn;
+       if (dbg.actDbg && cen.lead >= 0) fieldLeadPrioTrace(fm, CtSceneActorPrio(fm->f.vm, fm->pObj), cen.leadLow, cen.leadShown > 0);
+@@ -3817,3 +3818,5 @@ int main(int argc, char** argv) {
+   CtAssetsClose(&fm->assets);
+   return 0;
+ }
++
++int cz_l; int cz_loc(void); int cz_loc(void) { return cz_l; }
+diff --git a/src/field_sprite.c b/src/field_sprite.c
+index 7fadc7e..105af4e 100644
+--- a/src/field_sprite.c
++++ b/src/field_sprite.c
+@@ -131,6 +131,8 @@ uint8_t* fieldReadLakeWram(const char* path) {
+ // (fieldOamDraw): `idx` (stride CT_SPR_W) inside `box` the colour indices, `pal` the 16 colours (RGB), `half` per pixel
+ // the unit (0 top -> topPrio, 1 bottom -> botPrio, 2 a fixed priority 2; NULL: every pixel topPrio); pixel (x, y) lands
+ // on the frame at (ox + x, oy + y). Returns the pixels it put on screen.
++static uint8_t cz_geo[1024*256]; static long cz_hit, cz_geoHit, cz_fr, cz_mfr, cz_gfr, cz_low; int cz_scene=-1, cz_frame; extern uint8_t* g_bObjPalMask; extern int g_bObjPalCur;
++static void cz_end(void){ fprintf(stderr,"CENSUS frames %ld lowcut %ld geoPx %ld geoFrames %ld maskPx %ld maskFrames %ld\n",cz_fr,cz_low,cz_geoHit,cz_gfr,cz_hit,cz_mfr); }
+ static int g_lowCut, g_lowWin;   // (fieldOamDraw's census: priority-0/1 pixels a BG pixel beat, and drawn inside the window)
+ int spritePixels(uint8_t* fb, const uint8_t* idx, const int* box, const uint8_t* pal, const uint8_t* half,
+                         int topPrio, int botPrio, int ox, int oy, uint8_t* front, int winClip, uint8_t* allMask,
+@@ -168,7 +170,8 @@ int spritePixels(uint8_t* fb, const uint8_t* idx, const int* box, const uint8_t*
+           const size_t mi = (size_t)my * sten->W + mx;
+           CtMapPixel wp; const int part = bgWinPart(fw, px, py, sten->W, sten->H); if (part) bgWinPixel(fw, mi, &wp);
+           memcpy(fb + ((size_t)py * g_fw + px) * 3, part ? wp.rgb : sten->base + mi * 3, 3);
+-          g_lowCut++;
++          g_lowCut++; cz_low++;
++          if (py*g_fw+px < (int)sizeof cz_geo && cz_geo[py*g_fw+px]) { cz_geo[py*g_fw+px] = (sten->lvl && sten->lvl[mi] == 2 && !part) ? 0x80 : 0xC0; if (g_bObjPalMask && getenv("CZ_FIX")) g_bObjPalMask[(size_t)py*g_fw+px]=0xFF; }
+           if (front) front[(size_t)py * g_fw + px] = 0;
+           CtMotTag(g_mot, px, py, g_motOwn);                         // (the map's pixel, the occluder's: it covers)
+           CtMotSpriteHole(g_mot, px, py, g_motOwn);
+@@ -199,7 +202,7 @@ int spritePixels(uint8_t* fb, const uint8_t* idx, const int* box, const uint8_t*
+       } else
+       plot(fb, px, py, pal[v * 3], pal[v * 3 + 1], pal[v * 3 + 2]);
+       if (px >= 0 && px < g_fw && py >= 0 && py < CAMH) {
+-        nplot++;
++        nplot++; if (py*g_fw+px < (int)sizeof cz_geo) cz_geo[py*g_fw+px]=(uint8_t)(1+(g_bObjPalCur&7));
+         if (p < 2 && win) g_lowWin++;
+         // The pixel that wins OBJ-vs-OBJ carries its priority against the BG: a priority-2 unit drawn over an
+         // earlier priority-3 one goes behind the foreground again (the mask is per pixel, not a latch).
+@@ -420,6 +423,8 @@ int fieldOamDraw(const CtFrameObjs* fo, uint8_t* fb, uint8_t* front, int viewX,
+   if (hd && !hd->on) hd = NULL;                            // (a mod: no replaced figure this frame)
+   int nplot = 0, leadN = 0, leadLowN = 0;
+   g_lowCut = g_lowWin = 0;
++  if (!cz_fr++) atexit(cz_end);
++  memset(cz_geo,0,sizeof cz_geo); const long cz0=cz_hit, cg0=cz_geoHit;
+   static uint8_t keep[128][16];                            // per entry and sprite row: the slivers drawn (bit per 8 px)
+   memset(keep, 0, sizeof keep);
+   for (int p = 1; p <= 224; p++) {                        // the PPU's lines 1-224 = the picture's rows 0-223
+@@ -491,6 +496,9 @@ int fieldOamDraw(const CtFrameObjs* fo, uint8_t* fb, uint8_t* front, int viewX,
+     g_bObjPalCur = -1;
+   }
+   if (cen) { cen->cut = g_lowCut; cen->win = g_lowWin; cen->leadLow = leadN && leadLowN == leadN; }
++  for (int i=0;i<(int)sizeof cz_geo && i<g_fw*CAMH;i++) if (cz_geo[i]==0x80) { cz_geoHit++; if (g_bObjPalMask && g_bObjPalMask[i]!=0xFF) cz_hit++; }
++  if (cz_geoHit>cg0) { cz_gfr++; if (cz_hit>cz0) cz_mfr++;
++    if (cz_hit>cz0 || cz_gfr<=3) { extern int cz_loc(void); fprintf(stderr,"cz f%d geo %ld mask %ld math %02X obj %d win %d boot %d loc %03X\n",cz_frame,cz_geoHit-cg0,cz_hit-cz0,fw->colMath,fw->colObjMath,fw->colOn,fo->boot,cz_loc()); } }
+   return nplot;
+ }
+ 

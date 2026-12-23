@@ -262,6 +262,7 @@ void CtBattleOamBuild(const uint8_t* mem, const CtBattleHost* h, uint8_t* oam) {
     for (int e = 4; e < 128; e++) oam[e * 4 + 1] = 0xF0;
     for (int k = 1; k < 0x20; k++) oam[OAM_HI + k] = 0xAA;
   }
+  memset(gTag, 0, sizeof gTag);
   tmplBuild(&b); gStat[CT_BOAM_BUILDS]++;
   // CF/E83F-E8A1: the list. Key = the foot Y, id = obj | 40; a front combatant ($A5C1,X) a second entry, key FE, id obj.
   uint8_t key[24], id[24]; int n = 0;
