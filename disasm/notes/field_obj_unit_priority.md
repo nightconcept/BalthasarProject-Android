@@ -147,12 +147,14 @@ the colour pass is on).
 | 59 `.lakewram` seeds, 3000 frames each at most | 163,429 | 170,776 px, 643 frames | 0 |
 | the attract demo | 12,165 | 0 | 0 |
 | a new game, nobody at the pad | 7,405 | 282,434 px, 1,057 frames | 0 |
+| the playthrough's legs 00-104, their own pads | 715,112 | 996,408 px, 4,281 frames | 0 |
 
 (504 of the 512 scenes reach the field's sprite pass in that time; the other eight do not.) The overlaps are in locs 002 (someone in
-the bed), 00C (the inn's night), 081 (the Cathedral), 0E3, 14F and 19C. None has a colour pass on while they are there.
+the bed), 00C (the inn's night), 081 (the Cathedral), 0E3, 14F and 19C, and on the route in 008, 023, 024, 071, 075, 08A, 097
+and 121 too. None has a colour pass on while they are there.
 Locs 055 and 06B, the rooms the issue names first, had no overlap in these runs.
 
-The playthrough's legs were not counted: their states are the cartridge's play from power-on (4.9 million frames).
+The legs after 104 were not counted. The frames are those the field's sprites were drawn on: a leg's fights and overworld are not in them.
 
 **Measured, forced.** `saves/field_re/inn_sleep_10f` (loc 10F, then the night in loc 00C: palettes 5 and 6 under the bed's
 sheet; the room's CGADSUB is 03), with COLDATA's shadows `$0121 / $0122` = 9F written on both sides at frame 340. The
