@@ -124,6 +124,12 @@ sprite's palette in `g_bObjPalMask`, which `fieldColWindowApply` (src/field_wind
 It now writes FF, as the foreground pass does for the pixels it paints back. That pass already cleaned the pixels under a
 priority-1 tile, so only those under a priority-0 tile were wrong.
 
+**The sub-pixel mark beside it needs nothing.** `g_objSubDone` ("a sprite was mixed in here as the sub pixel") also stays set when
+the mixed sprite is hidden and the pixel given back, which can happen. Its readers do not act on it there (read in the code, no
+frame measured): `fieldColWindowApply` tests it only on a sprite's pixel, and this one is FF now; `fieldOverSprites` skips painting
+the map's pixel over it, and the pixel already is that one -- the stencil's base and that pass's source are both `map->rgb` (inside
+a window that leaves one of BG1 / BG2, both `bgWinPixel`'s).
+
 **When it shows.** The colour pass must be on, and the map's math must differ from the hidden sprite's: a fixed colour on
 the map (CGADSUB 01-07 and a COLDATA that is not black) with CGADSUB bit 4 clear or a hidden palette of 0-3, or palettes
 4-7 with bit 4 over a pixel the sub screen covers (added twice). With `CGADSUB` 17 and a hidden palette of 5 or 6 the two
