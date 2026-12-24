@@ -34,12 +34,11 @@ int  CtOverlayFrame(void);
 void CtOverlayRender(void);                               // draw it (after the host drew the game picture)
 void CtOverlaySetPadName(const char* name);               // the connected controller, or NULL
 void CtOverlaySelectTab(int tab);                         // (CT_OVERLAY_SHOT) open on tab 0..6 next frame
-// The virtual gamepad (touchpad.h) over the picture the host just drew, outside the modal overlay: a frame of its own.
+// Over the picture the host just drew, outside the modal overlay: the virtual gamepad (touchpad.h) or the button display,
+// the note below, and lines of text in a box at the top; either argument may be NULL. One frame of ImGui for all.
 struct CtTouchDraw;
-void CtOverlayTouchDraw(const struct CtTouchDraw* d);
-// A short line in the picture's top right corner (the game speed, when it changes), drawn by CtOverlayTouchDraw with or
-// without the pad (`d` NULL). NULL or "" = none.
-void CtOverlaySetNote(const char* text);
+void CtOverlayDraw(const struct CtTouchDraw* pad, const char* notice);
+void CtOverlaySetNote(const char* text);                  // a short line in the picture's top right corner; NULL or "" = none
 void CtOverlaySetPadHeld(uint32_t buttons);               // the button display's lit buttons (1 << CT_BTN_*)
 void CtOverlayOpened(void);                               // the modal starts: no button held from before counts
 #ifdef __cplusplus

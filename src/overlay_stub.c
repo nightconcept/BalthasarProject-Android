@@ -12,4 +12,4 @@ void CtOverlaySelectTab(int tab) { (void)tab; }
 void CtOverlaySetNote(const char* text) { (void)text; }
 void CtOverlaySetPadHeld(uint32_t buttons) { (void)buttons; }
 void CtOverlayOpened(void) {}
-void CtOverlayTouchDraw(const struct CtTouchDraw* d) { (void)d; }
+void CtOverlayDraw(const struct CtTouchDraw* pad, const char* notice) { (void)pad; (void)notice; }

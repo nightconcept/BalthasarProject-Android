@@ -116,18 +116,25 @@ extern "C" int CtOverlayFrame(void) {
   return ch;
 }
 
-// The virtual gamepad: a frame of ImGui of its own (no window, only the foreground draw list), drawn over the picture.
 static char g_note[32];
 static uint32_t g_padHeld;
 extern "C" void CtOverlaySetPadHeld(uint32_t buttons) { g_padHeld = buttons; }
 extern "C" void CtOverlaySetNote(const char* text) { snprintf(g_note, sizeof g_note, "%s", text ? text : ""); }
 
-extern "C" void CtOverlayTouchDraw(const CtTouchDraw* d) {
-  static const CtTouchDraw none = {};
-  if (!d) d = &none;
-  const bool show = d->n <= 0 && CtSettingsGet()->showPad;   // the button display (the touch controls take its place)
-  if (!g_ok || (d->n <= 0 && !g_note[0] && !show)) return;
-  newFrame(false);
+
+static void noticeDraw(const char* text) {
+  const ImVec2 out = ImGui::GetIO().DisplaySize;
+  ImFont* font = ImGui::GetFont();
+  float fs = out.y / 30.0f; if (fs < 13.0f) fs = 13.0f;
+  ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, text);
+  if (ts.x > out.x * 0.9f) { fs *= out.x * 0.9f / ts.x; ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, text); }
+  const float pad = fs * 0.6f, x = (out.x - ts.x) / 2, y = fs + pad;
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  dl->AddRectFilled(ImVec2(x - pad, y - pad), ImVec2(x + ts.x + pad, y + ts.y + pad), IM_COL32(20, 20, 28, 220), pad * 0.5f);
+  dl->AddText(font, fs, ImVec2(x, y), IM_COL32(255, 255, 255, 255), text);
+}
+
+static void touchDraw(const CtTouchDraw* d) {
   ImDrawList* dl = ImGui::GetForegroundDrawList();
   float a = d->alpha;
   ImU32 fill = IM_COL32(40, 40, 48, (int)(170 * a)), fillOn = IM_COL32(230, 230, 240, (int)(200 * a));
@@ -168,8 +175,19 @@ extern "C" void CtOverlayTouchDraw(const CtTouchDraw* d) {
     ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, c->label);
     dl->AddText(font, fs, ImVec2(ctr.x - ts.x / 2, ctr.y - ts.y / 2), c->pressed ? textOn : text, c->label);
   }
+}
+
+// What is over the picture during play: the virtual gamepad (or the button display, which it takes the place of), a short
+// note and a notice. One frame of ImGui for all of them (no window, only the foreground draw list).
+extern "C" void CtOverlayDraw(const CtTouchDraw* pad, const char* notice) {
+  const bool p = pad && pad->n > 0, t = notice && *notice, show = !p && CtSettingsGet()->showPad;
+  if (!g_ok || (!p && !t && !show && !g_note[0])) return;
+  newFrame(false);
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  if (p) touchDraw(pad);
   if (show) CtMenuPadDisplay(dl, g_padHeld);
-  if (g_note[0]) CtMenuNote(dl, g_note, d->n > 0);
+  if (g_note[0]) CtMenuNote(dl, g_note, p);
+  if (t) noticeDraw(notice);
   ImGui::Render();
   CtOverlayRender();
 }
