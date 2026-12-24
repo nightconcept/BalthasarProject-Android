@@ -10,4 +10,6 @@ void CtOverlayRender(void) {}
 void CtOverlaySetPadName(const char* name) { (void)name; }
 void CtOverlaySelectTab(int tab) { (void)tab; }
 void CtOverlaySetNote(const char* text) { (void)text; }
+void CtOverlaySetPadHeld(uint32_t buttons) { (void)buttons; }
+void CtOverlayOpened(void) {}
 void CtOverlayTouchDraw(const struct CtTouchDraw* d) { (void)d; }

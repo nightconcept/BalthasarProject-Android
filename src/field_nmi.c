@@ -87,6 +87,8 @@
 #include "field_load.h"
 #include "field_battle.h"
 #include "field_pad.h"
+#include "padmap.h"
+#include "settings.h"
 #include "field_menubuf.h"
 #include "field_lock.h"
 #include "field_main.h"
@@ -413,24 +415,18 @@ void fieldSpriteGather(FieldMain* fm, const CtFrameWindows* fw, const CtFrameMap
 
 // main()'s frame loop, the block under `while (SDL_PollEvent(&fm->e))`: moved out unchanged (D8).
 void fieldPollEvents(FieldMain* fm) {
+  CtPadScriptStep();                                       // (CT_VPAD, a check)
   while (SDL_PollEvent(&fm->e)) {
     hostCursorEvent(&fm->e);
     if (fm->e.type == SDL_QUIT) fm->running = 0;           // window X: quit only (never resolves a battle -- see battlePhase)
     else if (fm->e.type == SDL_CONTROLLERDEVICEADDED) fieldPadOpen();
     else if (fm->e.type == SDL_CONTROLLERDEVICEREMOVED) {
       if (g_pad && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pad)) == fm->e.cdevice.which) {
-        SDL_GameControllerClose(g_pad); g_pad = NULL; g_padUsed = 0; fieldPadOpen(); } }
+        SDL_GameControllerClose(g_pad); g_pad = NULL; CtPadUse(NULL); g_padUsed = 0; fieldPadOpen(); } }
     else if (fm->e.type == SDL_CONTROLLERBUTTONDOWN) {
       if (!g_padUsed) { g_padUsed = 1; CtTouchPadReset(); }   // the controller in use: the touch pad hides
       if (fm->e.cbutton.button == CT_PAD_OPTIONS_BUTTON && CtOverlayAvailable()) { fm->optionsReq = 1; continue; }
-      uint16_t pb = fieldPadButtonOf(fm->e.cbutton.button);   // the same edges a key gives (below)
-      if (pb & PAD_A) { fm->talkPressed = 1; fm->nmType = 1; }
-      if (pb & PAD_UP) fm->upPressed = 1;
-      if (pb & PAD_DOWN) fm->downPressed = 1;
-      if (pb & PAD_LEFT) fm->leftPressed = 1;
-      if (pb & PAD_RIGHT) fm->rightPressed = 1;
-      if (pb & PAD_ST) fm->nmOk = 1;
-      if (pb & PAD_B) fm->nmDel = 1;
+      CtPadEvent(&fm->e);                                  // (its edges: the frame loop, from the bindings)
     }
     else if (fm->e.type == SDL_FINGERDOWN || fm->e.type == SDL_FINGERMOTION || fm->e.type == SDL_FINGERUP) {
       // the virtual gamepad's fingers (its buttons' edges are made below, like the stick's); its MENU button = F1.
@@ -452,8 +448,9 @@ void fieldPollEvents(FieldMain* fm) {
   #endif
       uint16_t pb = fieldKeyPadOf(fm->e.key.keysym.scancode);  // the pad buttons this key is bound to (settings.h)
       if (k == SDLK_ESCAPE) fm->running = 0;
-      if (!pb && k == SDLK_MINUS) fm->speedReq = -1;          // the game speed (a mod), unless bound to the pad
-      if (!pb && k == SDLK_EQUALS) fm->speedReq = 1;
+      { const CtSettings* st = CtSettingsGet(); const int sc = (int)fm->e.key.keysym.scancode;   // the game speed (a mod),
+        if (!pb && sc && sc == st->keySlower) fm->speedReq = -1;                                  // unless bound to the pad
+        if (!pb && sc && sc == st->keyFaster) fm->speedReq = 1; }
       if (pb & PAD_A) fm->talkPressed = 1;
       if (pb & PAD_UP) fm->upPressed = 1;
       if (pb & PAD_DOWN) fm->downPressed = 1;

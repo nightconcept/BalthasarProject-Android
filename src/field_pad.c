@@ -20,6 +20,7 @@
 #include "field_window.h"
 #include "overlay.h"
 #include "touchpad.h"
+#include "padmap.h"
 #include "field_pad.h"
 
 // The controller word, in LakeSnes serial order (B = 0x001 Y = 0x002 Sel = 0x004 St = 0x008 Up = 0x010 Down = 0x020
@@ -54,6 +55,13 @@ uint16_t fieldTouchPad(void) {
   for (int b = 0; b < CT_BTN_COUNT; b++) if (m & (1u << b)) ob |= PAD_OF_BTN[b];
   return ob;
 }
+static Uint8 g_keyGone[SDL_NUM_SCANCODES];       // keys the menu left held (fieldPadSwallow)
+static uint16_t padWordOf(uint32_t codes) {
+  const CtSettings* st = CtSettingsGet();
+  uint16_t ob = 0;
+  for (int b = 0; b < CT_BTN_COUNT; b++) if (st->pad[b] >= 0 && (codes & (1u << st->pad[b]))) ob |= PAD_OF_BTN[b];
+  return ob;
+}
 uint16_t fieldKeyPad(void) {
   const Uint8* kb = SDL_GetKeyboardState(NULL);   // whatever a human is holding
   const CtSettings* st = CtSettingsGet();
@@ -61,10 +69,13 @@ uint16_t fieldKeyPad(void) {
   if (kb)
     for (int b = 0; b < CT_BTN_COUNT; b++)
       for (int k = 0; k < CT_BIND_KEYS; k++)
-        if (st->keys[b][k] > 0 && st->keys[b][k] < SDL_NUM_SCANCODES && kb[st->keys[b][k]]) ob |= PAD_OF_BTN[b];
+        if (st->keys[b][k] > 0 && st->keys[b][k] < SDL_NUM_SCANCODES) {
+          const int sc = st->keys[b][k];
+          if (!kb[sc]) g_keyGone[sc] = 0;
+          else if (!g_keyGone[sc]) ob |= PAD_OF_BTN[b];
+        }
   if (g_pad) {
-    for (int b = 0; b < CT_BTN_COUNT; b++)
-      if (st->pad[b] >= 0 && SDL_GameControllerGetButton(g_pad, (SDL_GameControllerButton)st->pad[b])) ob |= PAD_OF_BTN[b];
+    ob |= padWordOf(CtPadHeld());
     ob |= fieldStickPad();
   }
   ob |= fieldTouchPad();
@@ -78,29 +89,26 @@ uint16_t fieldKeyPadOf(SDL_Scancode sc) {
     for (int k = 0; k < CT_BIND_KEYS; k++) if (st->keys[b][k] && st->keys[b][k] == (int)sc) ob |= PAD_OF_BTN[b];
   return ob;
 }
-uint16_t fieldPadButtonOf(int button) {      // ...and a controller button event
-  const CtSettings* st = CtSettingsGet();
-  uint16_t ob = 0;
-  for (int b = 0; b < CT_BTN_COUNT; b++) if (st->pad[b] >= 0 && st->pad[b] == button) ob |= PAD_OF_BTN[b];
-  return ob;
+uint16_t fieldPadEdges(void) {                // ...and the controller buttons pressed this pass (padmap.h)
+  return padWordOf(CtPadPressed());
 }
-// L2 (0) / R2 (1), as a level. The axis rests at 0, or at half its range on Android until it first moves (SDL maps the
-// whole raw axis), so a press is past three quarters. Some Android pads send only the key: SDL's raw buttons 15 / 16.
-int fieldPadTrigger(int right) {
-  static int held[2];
-  right = right != 0;
-  if (!g_pad) return held[right] = 0;
-  int v = SDL_GameControllerGetAxis(g_pad, right ? SDL_CONTROLLER_AXIS_TRIGGERRIGHT : SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-  int on = v > (held[right] ? 20000 : 24500);
-#ifdef __ANDROID__
-  if (SDL_JoystickGetButton(SDL_GameControllerGetJoystick(g_pad), right ? 16 : 15)) on = 1;
-#endif
-  return held[right] = on;
+int fieldSpeedEdge(void) {                    // the game speed's buttons: -1 slower, +1 faster
+  const CtSettings* st = CtSettingsGet();
+  const uint32_t p = CtPadPressed();
+  if (st->padFaster >= 0 && (p & (1u << st->padFaster))) return 1;
+  return st->padSlower >= 0 && (p & (1u << st->padSlower)) ? -1 : 0;
+}
+// The menu closed: a key or button still held (the one that closed it) is not the game's until it is released.
+void fieldPadSwallow(void) {
+  const Uint8* kb = SDL_GetKeyboardState(NULL);
+  if (kb) memcpy(g_keyGone, kb, sizeof g_keyGone);
+  CtPadSwallowHeld();
 }
 void fieldPadOpen(void) {                    // the first controller SDL knows, if none is open
   if (g_pad) return;
   for (int i = 0; i < SDL_NumJoysticks(); i++)
     if (SDL_IsGameController(i) && (g_pad = SDL_GameControllerOpen(i)) != NULL) break;
+  CtPadUse(g_pad);
   CtOverlaySetPadName(g_pad ? SDL_GameControllerName(g_pad) : NULL);
 }
 

@@ -201,6 +201,9 @@ SDL_Window*   CtPresentWindow(CtPresenter* p) { return p ? p->win : NULL; }
 const char*   CtPresentName(const CtPresenter* p) { return p ? p->name : ""; }
 SDL_Renderer* CtPresentSdlRenderer(CtPresenter* p) { return p && p->backend == CT_BACKEND_SDL ? p->ren : NULL; }
 void*         CtPresentGlContext(CtPresenter* p) { return p && p->backend == CT_BACKEND_OPENGL ? p->ctx : NULL; }
+void* CtPresentTexture(CtPresenter* p) {
+  return !p ? NULL : p->backend == CT_BACKEND_SDL ? (void*)p->tex : p->backend == CT_BACKEND_OPENGL ? (void*)(uintptr_t)p->glTex : NULL;
+}
 struct CtVk*  CtPresentVk(CtPresenter* p) { return p && p->backend == CT_BACKEND_VULKAN ? p->vk : NULL; }
 
 void CtPresentUpload(CtPresenter* p, const uint8_t* rgb) {

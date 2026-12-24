@@ -9,7 +9,7 @@ Belthasar under SDL_VIDEODRIVER=dummy with CT_SETTINGS pointing at it and CT_OVE
 
     options: window 896x672 (4:3 at x3)            -- the file's aspect and window size took effect
     options: picture 896 px wide from x 0 ...       -- integer scale fills the 4:3 window (3 x 224 lines)
-    options: overlay drawn (N px of its panel colour)
+    options: overlay drawn (its banner and its selected row are there)
 
 Needs third_party/imgui (tools/get_imgui.ps1); without it Belthasar has no overlay and the check says so.
 """
@@ -58,10 +58,12 @@ def main():
     cols = [x for x in range(w) if not black(px[h // 2][x])]
     print('options: picture %d px wide from x %d on the middle line' % (cols[-1] - cols[0] + 1 if cols else 0,
                                                                      cols[0] if cols else -1))
-    # the overlay's window background (ImGui dark: ~ (15,15,15) at 94% over the picture) -> count dark-blue title/tab
-    tabs = sum(1 for y in range(h) for x in range(0, w, 4) if px[y][x][0] > 150 and px[y][x][2] < 90 and px[y][x][1] < 120)
-    print('options: overlay drawn' if tabs > 200 else 'options: overlay NOT drawn')
-    return 0
+    # the Balthasar Menu: its bronze banner across the top, and the selected row's crimson
+    bronze = sum(1 for y in range(h // 10) for x in range(0, w, 4) if px[y][x][2] > 150 and 40 < px[y][x][2] - px[y][x][0] and px[y][x][1] > 100)
+    crimson = sum(1 for y in range(h) for x in range(0, w, 4) if px[y][x][2] > 100 and px[y][x][1] < 40 and 40 < px[y][x][0] < 90)
+    drawn = bronze > 2000 and crimson > 300
+    print('options: overlay drawn' if drawn else 'options: overlay NOT drawn (%d bronze, %d crimson)' % (bronze, crimson))
+    return 0 if drawn else 1
 
 
 if __name__ == '__main__':

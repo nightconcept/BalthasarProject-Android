@@ -25,6 +25,11 @@ enum {
 enum { CT_SCALE_FIT = 0, CT_SCALE_INTEGER = 1, CT_SCALE_STRETCH = 2,
        CT_SCALE_OVERSCAN = 3 };   // a mod: the integer factor that fills the height, the edges the boxes never use cut (field.c)
 enum { CT_ASPECT_PIXEL = 0, CT_ASPECT_4_3 = 1 };          // 256x224 square pixels (8:7) / a 4:3 television
+enum { CT_LETTERS_A_BOTTOM = 0,  // the pad's letters: A at the bottom (Xbox)
+       CT_LETTERS_A_RIGHT = 1,   // A on the right, as on the SNES pad, and reported as A (the Odin's own controller style)
+       CT_LETTERS_SWAPPED = 2 }; // A on the right, but reported by position as an Xbox pad's (the Odin's Xbox style)
+enum { CT_MENU_START_SELECT = 0, CT_MENU_STICKS = 1 };   // the two buttons that open the menu together
+enum { CT_SHOW_BOTTOM_RIGHT = 0, CT_SHOW_BOTTOM_LEFT = 1, CT_SHOW_TOP_RIGHT = 2, CT_SHOW_TOP_LEFT = 3 };
 enum { CT_SYNC_FRAME_PERFECT = 0, CT_SYNC_FREE = 1 };
 enum { CT_WIDE_OFF = 0, CT_WIDE_16_9 = 1, CT_WIDE_16_10 = 2, CT_WIDE_21_9 = 3,
        CT_WIDE_DISPLAY = 4 };  // the display's: W x H SNES pixels from the screen (k = floor(height / 224), H = height / k,
@@ -61,10 +66,19 @@ typedef struct CtSettings {
   int mute;
   // controls
   int keys[CT_BTN_COUNT][CT_BIND_KEYS];   // SDL_Scancode per button
-  int pad[CT_BTN_COUNT];                  // SDL_GameControllerButton per button (-1 = none)
+  int pad[CT_BTN_COUNT];                  // the controller's button per button (a padmap.h code, -1 = none)
   int padStick;                 // the left stick also drives the d-pad
-  // the on-screen virtual gamepad (touchpad.h): a host option, on by default on Android only
-  int touchPad;                 // shown while no controller is connected
+  int keySlower, keyFaster;     // the game speed's keys (scancodes, 0 = none)
+  int padSlower, padFaster;     // ...and buttons (codes, -1 = none)
+  int padLetters;               // CT_LETTERS_*
+  int menuCombo;                // CT_MENU_*
+  // the button display: a small SNES pad over the picture that lights what the game receives
+  int showPad;
+  int showPadPos;               // CT_SHOW_*
+  int showPadSize;              // 50..150 (%)
+  int showPadOpacity;           // 20..100 (%)
+  // the touch controls (touchpad.h): a host option, off by default
+  int touchPad;                 // shown while no controller is in use
   int touchOpacity;             // 10..100 (%)
   int touchScale;               // 50..150 (%), the controls' size
   // how the game keeps the SNES's timing
