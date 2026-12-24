@@ -87,6 +87,8 @@
 #include "field_load.h"
 #include "field_battle.h"
 #include "field_pad.h"
+#include "padmap.h"
+#include "settings.h"
 #include "field_menubuf.h"
 #include "field_lock.h"
 #include "field_main.h"
@@ -344,17 +346,18 @@ void fieldLeadPrioTrace(const FieldMain* fm, int pv, int occl, int vis) {
 
 // main()'s frame loop, the block under `while (SDL_PollEvent(&fm->e))`: moved out unchanged (D8).
 void fieldPollEvents(FieldMain* fm) {
+  CtPadScriptStep();                                       // (CT_VPAD, a check)
   while (SDL_PollEvent(&fm->e)) {
     hostCursorEvent(&fm->e);
     if (fm->e.type == SDL_QUIT) fm->running = 0;           // window X: quit only (never resolves a battle -- see battlePhase)
     else if (fm->e.type == SDL_CONTROLLERDEVICEADDED) fieldPadOpen();
     else if (fm->e.type == SDL_CONTROLLERDEVICEREMOVED) {
       if (g_pad && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pad)) == fm->e.cdevice.which) {
-        SDL_GameControllerClose(g_pad); g_pad = NULL; g_padUsed = 0; fieldPadOpen(); } }
+        SDL_GameControllerClose(g_pad); g_pad = NULL; CtPadUse(NULL); g_padUsed = 0; fieldPadOpen(); } }
     else if (fm->e.type == SDL_CONTROLLERBUTTONDOWN) {
       if (!g_padUsed) { g_padUsed = 1; CtTouchPadReset(); }   // the controller in use: the touch pad hides
       if (fm->e.cbutton.button == CT_PAD_OPTIONS_BUTTON && CtOverlayAvailable()) { fm->optionsReq = 1; continue; }
-      fm->padTap |= fieldPadButtonOf(fm->e.cbutton.button);   // down in this frame's pad word, as a key is (below)
+      CtPadEvent(&fm->e);                                  // (down in this pass's pad word: CtPadFrame, from the bindings)
     }
     else if (fm->e.type == SDL_FINGERDOWN || fm->e.type == SDL_FINGERMOTION || fm->e.type == SDL_FINGERUP) {
       // the virtual gamepad's fingers (its buttons' edges are made below, like the stick's); its MENU button = F1.
@@ -373,8 +376,9 @@ void fieldPollEvents(FieldMain* fm) {
       if (k == SDLK_AC_BACK && CtOverlayAvailable()) { fm->optionsReq = 1; continue; }   // the Back button: the options
   #endif
       if (k == SDLK_ESCAPE) fm->running = 0;
-      if ((k == SDLK_MINUS || k == SDLK_EQUALS) && !fieldKeyPadOf(fm->e.key.keysym.scancode))
-        fm->speedReq = k == SDLK_MINUS ? -1 : 1;              // the game speed (a mod), unless bound to the pad
+      { const CtSettings* st = CtSettingsGet(); const int sc = (int)fm->e.key.keysym.scancode;   // the game speed (a mod),
+        if (sc && (sc == st->keySlower || sc == st->keyFaster) && !fieldKeyPadOf(fm->e.key.keysym.scancode))   // unless bound to the pad
+          fm->speedReq = sc == st->keySlower ? -1 : 1; }
       if (k == SDLK_F8) fm->battleEndReq = 1;                 // consumed only while battlePhase (below)
       // The pad buttons this key is bound to (settings.h). The pad word is the level fieldKeyPad reads; a key that went
       // down and up again inside the frame has no level left, and is in the word through this.

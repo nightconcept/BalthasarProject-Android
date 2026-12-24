@@ -11,7 +11,19 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 ## [Unreleased]
 
 ### Mods
-- Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the F1 overlay's Speed tab). While you
+- The Balthasar Menu replaces the F1 options overlay: its own look, in the bronze and crimson of the title screen, made
+  for a controller, a touch screen, or a keyboard and mouse. Start + Select opens it (or L3 + R3, your choice; F1, Guide
+  and Android's Back still do). The game sees neither button. L + R + Select + Start still restarts the game.
+- Every button can be changed in the menu, L2 / R2 and the speed keys included. Each has one button: if the one you
+  press is taken, the menu offers to swap the two.
+- Button letters: tell the game whether A is at the bottom or on the right of your controller. On Android it starts on
+  the right, as on the AYN Odin.
+- Button display: a small SNES pad over the game that lights the buttons the game receives. Off by default.
+- Android: the picture fills the screen in widescreen, and the touch controls are off until you switch them on (On
+  screen tab). Settings saved by an earlier version move to these once.
+- The menu no longer lists the Steam margins or following a 60 Hz screen. `steam_margins` and `display_sync` in
+  `ct_settings.ini` still work.
+- Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the menu's Speed tab). While you
   play, L2 (or the - key) is slower and R2 (or =) is faster. The sound plays faster at its normal pitch. Menus, shops and
   the motorcycle race stay at 1x. At 1x, the default, nothing changes.
 

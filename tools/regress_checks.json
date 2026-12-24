@@ -53195,6 +53195,36 @@
       ]
     },
     {
+      "name": "menu-buttons-never-reach-the-game",
+      "tier": "quick",
+      "argv": [
+        "python",
+        "tools/padmap_check.py"
+      ],
+      "env": {},
+      "inputs": [
+        "tests/padmap_test.c",
+        "tools/padmap_check.py"
+      ],
+      "expect": [
+        "padmap: all ok"
+      ],
+      "pin": [
+        "^padmap: all"
+      ],
+      "timeout_s": 300,
+      "note_pass": "Start + Select opens the Balthasar Menu and the game sees neither; each alone, and L + R + Start + Select (the reset), still reach it",
+      "notes": "tests/padmap_test.c steps src/padmap.c's CtPadFilterStep over scripted presses at 60 a second. It needs no window, controller or game data.",
+      "mutations": [
+        {
+          "file": "src/padmap.c",
+          "find": "    f->swallow |= both; seen &= ~both;",
+          "replace": "    f->swallow |= both;   /* MUT: the pair reaches the game */",
+          "why": "the frame that opens the menu hands Start and Select to the game"
+        }
+      ]
+    },
+    {
       "name": "options-overlay-reads-the-settings-file",
       "tier": "quick",
       "argv": [
@@ -53215,7 +53245,7 @@
         "^options: "
       ],
       "timeout_s": 300,
-      "note_pass": "the F1 options overlay (Dear ImGui) draws over the picture and ct_settings.ini's options take effect: a 4:3 window at x3 with the picture at integer scale filling it",
+      "note_pass": "the Balthasar Menu (Dear ImGui) draws over the picture and ct_settings.ini's options take effect: a 4:3 window at x3 with the picture at integer scale filling it",
       "notes": "2026-10-09 (the user's options overlay, phases 0-1). tools/options_overlay_check.py writes a settings file (CT_SETTINGS), runs Belthasar under the dummy video driver with CT_OVERLAY_SHOT (the overlay on the Controls tab at f40, the window saved as a BMP) and reads the window size, the picture's width on the middle line and the overlay's tab colour. Needs third_party/imgui (tools/get_imgui.ps1). A headless run never reads ct_settings.ini on its own (settings.h), which the rest of the suite relies on. ==== MUTATION ADDED 2026-10-24: the check declared none; derived from the code that produces its expect lines (tools/options_overlay_check.py writes aspect=4:3, window_scale=3 into CT_SETTINGS and reads the BMP of the window. hostWindowSize (src/field.c line 253-258, used at window creation line 11784) computes that size from settings.c's parsed aspect/windowScale; with 4/3 the shot is 1024 wide, so 'options).",
       "mutations": [
         {
@@ -57963,7 +57993,7 @@
       ],
       "env": {},
       "expect": [
-        "nodrift: 15 host clock / RNG calls in src/, all in the 10 allowed host places"
+        "nodrift: 16 host clock / RNG calls in src/, all in the 11 allowed host places"
       ],
       "pin": [
         "^nodrift: "

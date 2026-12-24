@@ -2,6 +2,7 @@
 // names (SDL_GetScancodeName / SDL_GameControllerGetStringForButton), so the file stays readable and editable by hand.
 #include "settings.h"
 #include "speed.h"
+#include "padmap.h"
 #include "SDL.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,12 +43,17 @@ void CtSettingsDefaults(CtSettings* s) {
   for (int b = 0; b < CT_BTN_COUNT; b++) s->pad[b] = p0[b];
   s->padStick = 1;
 #ifdef __ANDROID__
-  s->touchPad = 1; s->fullscreen = 1;               // a phone: the whole screen, the fingers as the pad
+  // a handheld with its own buttons (the AYN Odin 3): the whole screen, the picture as wide as it is
+  s->touchPad = 0; s->fullscreen = 1; s->padLetters = CT_LETTERS_A_RIGHT;
+  s->widescreen = CT_WIDE_DISPLAY; s->sceneAdjust = 1; s->fillBottomLines = 1;
 #elif defined(__SWITCH__)
   s->touchPad = 0; s->fullscreen = 1;               // the TV or the handheld screen, whole
 #else
   s->touchPad = 0;
 #endif
+  s->keySlower = SDL_SCANCODE_MINUS; s->keyFaster = SDL_SCANCODE_EQUALS;
+  s->padSlower = CT_PAD_L2; s->padFaster = CT_PAD_R2;
+  s->showPadSize = 100; s->showPadOpacity = 80;
   s->touchOpacity = 45; s->touchScale = 100;
   s->sync = CT_SYNC_FRAME_PERFECT;
   s->instantUploads = 0;
@@ -78,6 +84,8 @@ static char* trim(char* p) {
   while (e > p && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' || e[-1] == '\n')) *--e = 0;
   return p;
 }
+static int keyOf(const char* v) { return *v ? (int)SDL_GetScancodeFromName(v) : 0; }
+static const char* keyNameOf(int sc) { return sc ? SDL_GetScancodeName((SDL_Scancode)sc) : ""; }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static void setKey(CtSettings* s, const char* sec, const char* key, const char* val) {
@@ -108,14 +116,26 @@ static void setKey(CtSettings* s, const char* sec, const char* key, const char* 
     else if (!strcmp(key, "mute")) s->mute = iv != 0;
   } else if (!strcmp(sec, "controls")) {
     if (!strcmp(key, "pad_stick")) { s->padStick = iv != 0; return; }
+    if (!strcmp(key, "key_slower")) { s->keySlower = keyOf(val); return; }
+    if (!strcmp(key, "key_faster")) { s->keyFaster = keyOf(val); return; }
+    if (!strcmp(key, "pad_slower")) { s->padSlower = CtPadCodeFromName(val); return; }
+    if (!strcmp(key, "pad_faster")) { s->padFaster = CtPadCodeFromName(val); return; }
+    if (!strcmp(key, "letters")) { s->padLetters = !strcmp(val, "right") ? CT_LETTERS_A_RIGHT : !strcmp(val, "swapped") ? CT_LETTERS_SWAPPED : CT_LETTERS_A_BOTTOM; return; }
+    if (!strcmp(key, "menu_buttons")) { s->menuCombo = !strcmp(val, "sticks") ? CT_MENU_STICKS : CT_MENU_START_SELECT; return; }
     for (int b = 0; b < CT_BTN_COUNT; b++) {
       char k1[32], k2[32], kp[32];
       snprintf(k1, sizeof k1, "key_%s", BTN_KEY[b]); snprintf(k2, sizeof k2, "key2_%s", BTN_KEY[b]);
       snprintf(kp, sizeof kp, "pad_%s", BTN_KEY[b]);
       if (!strcmp(key, k1)) s->keys[b][0] = *val ? (int)SDL_GetScancodeFromName(val) : 0;
       else if (!strcmp(key, k2)) s->keys[b][1] = *val ? (int)SDL_GetScancodeFromName(val) : 0;
-      else if (!strcmp(key, kp)) s->pad[b] = *val ? (int)SDL_GameControllerGetButtonFromString(val) : -1;
+      else if (!strcmp(key, kp)) s->pad[b] = CtPadCodeFromName(val);
     }
+  } else if (!strcmp(sec, "button_display")) {
+    if (!strcmp(key, "show")) s->showPad = iv != 0;
+    else if (!strcmp(key, "position")) s->showPadPos = !strcmp(val, "bottom_left") ? CT_SHOW_BOTTOM_LEFT : !strcmp(val, "top_right") ? CT_SHOW_TOP_RIGHT
+                                                     : !strcmp(val, "top_left") ? CT_SHOW_TOP_LEFT : CT_SHOW_BOTTOM_RIGHT;
+    else if (!strcmp(key, "size")) s->showPadSize = clampi(iv, 50, 150);
+    else if (!strcmp(key, "opacity")) s->showPadOpacity = clampi(iv, 20, 100);
   } else if (!strcmp(sec, "touch")) {
     if (!strcmp(key, "virtual_pad")) s->touchPad = iv != 0;
     else if (!strcmp(key, "opacity")) s->touchOpacity = clampi(iv, 10, 100);
@@ -135,6 +155,7 @@ int CtSettingsLoad(int interactive) {
   FILE* f = fopen(CtSettingsPath(), "r");
   if (!f) return 0;
   char line[512], sec[32] = "";
+  int menu = 0;                                        // the menu that wrote the file (0: before the Balthasar Menu)
   while (fgets(line, sizeof line, f)) {
     char* p = trim(line);
     if (!*p || *p == ';' || *p == '#') continue;
@@ -142,9 +163,18 @@ int CtSettingsLoad(int interactive) {
     char* eq = strchr(p, '=');
     if (!eq) continue;
     *eq = 0;
+    if (!strcmp(sec, "menu") && !strcmp(trim(p), "version")) { menu = atoi(trim(eq + 1)); continue; }
     setKey(s, sec, trim(p), trim(eq + 1));
   }
   fclose(f);
+#ifdef __ANDROID__
+  if (menu < 1) {                                      // an older file holds the old defaults, not a choice: the new ones
+    CtSettings d; CtSettingsDefaults(&d);
+    s->touchPad = d.touchPad; s->widescreen = d.widescreen; s->sceneAdjust = d.sceneAdjust; s->fillBottomLines = d.fillBottomLines;
+  }
+#else
+  (void)menu;
+#endif
   return 1;
 }
 
@@ -152,7 +182,7 @@ int CtSettingsSave(void) {
   const CtSettings* s = CtSettingsGet();
   FILE* f = fopen(CtSettingsPath(), "w");
   if (!f) return 0;
-  fprintf(f, "; Belthasar -- options. Edited by the F1 overlay; safe to edit by hand.\n\n");
+  fprintf(f, "; Belthasar -- options. Edited by the Balthasar Menu; safe to edit by hand.\n\n[menu]\nversion=1\n\n");
   fprintf(f, "[video]\nbackend=%s\nfullscreen=%d\nwindow_scale=%d\nscale=%s\naspect=%s\nfilter=%s\nwidescreen=%s\nsteam_margins=%d\nextra_lines_past_edge=%s\nfill_bottom_lines=%d\nscene_adjustments=%d\nrender_scale=%d\ninterpolation=%d\nart_pack=%s\nvsync=%d\ndisplay_sync=%d\nrender_driver=%s\n\n",
           s->backend == 1 ? "opengl" : s->backend == 2 ? "vulkan" : "sdl", s->fullscreen, s->windowScale,
           s->scaleMode == CT_SCALE_INTEGER ? "integer" : s->scaleMode == CT_SCALE_STRETCH ? "stretch"
@@ -162,13 +192,20 @@ int CtSettingsSave(void) {
           s->wideSteamMargins, s->tallEdgeBlack ? "black" : "sides", s->fillBottomLines, s->sceneAdjust, s->renderScale, s->interpolate, s->artPack, s->vsync, s->displaySync,
           s->renderDriver);
   fprintf(f, "[sound]\nvolume=%d\nmute=%d\n\n", s->volume, s->mute);
-  fprintf(f, "[controls]\npad_stick=%d\n", s->padStick);
+  fprintf(f, "[controls]\npad_stick=%d\nletters=%s\nmenu_buttons=%s\n", s->padStick,
+          s->padLetters == CT_LETTERS_A_RIGHT ? "right" : s->padLetters == CT_LETTERS_SWAPPED ? "swapped" : "bottom",
+          s->menuCombo == CT_MENU_STICKS ? "sticks" : "start_select");
+  fprintf(f, "key_slower=%s\nkey_faster=%s\n", keyNameOf(s->keySlower), keyNameOf(s->keyFaster));
+  { const char* a = CtPadCodeName(s->padSlower); const char* b = CtPadCodeName(s->padFaster);
+    fprintf(f, "pad_slower=%s\npad_faster=%s\n", a ? a : "", b ? b : ""); }
   for (int b = 0; b < CT_BTN_COUNT; b++) {
     fprintf(f, "key_%s=%s\n", BTN_KEY[b], s->keys[b][0] ? SDL_GetScancodeName((SDL_Scancode)s->keys[b][0]) : "");
     fprintf(f, "key2_%s=%s\n", BTN_KEY[b], s->keys[b][1] ? SDL_GetScancodeName((SDL_Scancode)s->keys[b][1]) : "");
-    const char* pn = s->pad[b] >= 0 ? SDL_GameControllerGetStringForButton((SDL_GameControllerButton)s->pad[b]) : NULL;
+    const char* pn = CtPadCodeName(s->pad[b]);
     fprintf(f, "pad_%s=%s\n", BTN_KEY[b], pn ? pn : "");
   }
+  static const char* const pos[4] = { "bottom_right", "bottom_left", "top_right", "top_left" };
+  fprintf(f, "\n[button_display]\nshow=%d\nposition=%s\nsize=%d\nopacity=%d\n", s->showPad, pos[s->showPadPos & 3], s->showPadSize, s->showPadOpacity);
   fprintf(f, "\n[touch]\nvirtual_pad=%d\nopacity=%d\nsize=%d\n", s->touchPad, s->touchOpacity, s->touchScale);
   fprintf(f, "\n[timing]\nsync=%s\ninstant_sound_uploads=%d\nbattle_speed=%d\nfield_speed=%d\n", s->sync == CT_SYNC_FREE ? "free" : "frame_perfect",
           s->instantUploads, s->battleSpeed, s->fieldSpeed);

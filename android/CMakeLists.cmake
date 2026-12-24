@@ -41,7 +41,7 @@ if(EXISTS ${IMGUI_DIR}/imgui.h)   # IMGUI_DIR and CT_IMGUI_SRC: the root CMakeLi
   target_include_directories(ct_imgui PUBLIC ${IMGUI_DIR} ${SDL2_SRC_DIR}/include)
   target_compile_options(ct_imgui PRIVATE -O2)
   target_link_libraries(ct_imgui PUBLIC SDL2 GLESv3)
-  target_sources(main PRIVATE src/overlay.cpp)
+  target_sources(main PRIVATE src/overlay.cpp src/menu_ui.cpp)
   target_compile_definitions(main PRIVATE CT_HAVE_IMGUI)
   target_include_directories(main PRIVATE ${IMGUI_DIR})
   target_link_libraries(main ct_imgui)
