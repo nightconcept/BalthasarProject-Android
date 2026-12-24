@@ -240,7 +240,7 @@ static void padPlace(float w, float h, float k, float* x, float* y) {   // the b
 
 // ---- the rows ----
 enum { T_VIDEO, T_SPEED, T_AUDIO, T_CONTROLS, T_SCREEN, T_SYSTEM, TABS };
-static const char* const TAB_NAME[TABS] = { "Video", "Speed", "Audio & sync", "Controls", "On screen", "System" };
+static const char* const TAB_NAME[TABS] = { "Video", "Speed", "Audio & timing", "Controls", "Overlays", "System" };
 enum RowType { HEAD, SEG, PICK, SLIDE, BIND, BUTTON, INFO };
 enum {                                                     // the rows' ids; 0..13 = the bindings
   R_SLOWER = CT_BTN_COUNT, R_FASTER, BINDS,
@@ -292,23 +292,22 @@ static void build(void) {
   switch (g_tab) {
     case T_VIDEO: {
       static const int wv[5] = { CT_WIDE_OFF, CT_WIDE_16_9, CT_WIDE_16_10, CT_WIDE_21_9, CT_WIDE_DISPLAY };
-      static const char* wn[5] = { "Off", "16:9", "16:10", "21:9", "Full screen" };
-      wn[4] = V.H > 0 && fabsf(V.W / V.H - 16.f / 9.f) < .02f ? "Full 16:9 screen" : "Full screen";
-      static const char* const sn[4] = { "Fit", "Whole pixels", "Stretch", "Overscan" }, * const an[2] = { "8:7 pixels", "4:3 TV" };
-      static const char* const fn[2] = { "Sharp", "Smooth" }, * const en[2] = { "Same as sides", "Black" };
+      static const char* const wn[5] = { "Off", "16:9", "16:10", "21:9", "Fill screen" };
+      static const char* const sn[4] = { "Fit", "Integer", "Stretch", "Integer overscan" }, * const an[2] = { "8:7 (SNES)", "4:3 (TV)" };
+      static const char* const fn[2] = { "Sharp", "Smooth" }, * const en[2] = { "Extend sky", "Black" };
       static const int rv[4] = { 1, 2, 3, 4 }; static const char* const rn[4] = { "1x", "2x", "3x", "4x" };
       const bool disp = s->widescreen == CT_WIDE_DISPLAY;
       add(HEAD, 0, "Picture");
       choice(PICK, R_WIDE, "Widescreen", &s->widescreen, wv, wn, 5, CT_OVL_VIDEO);
-      choice(PICK, R_SCALE, "Scale", &s->scaleMode, NULL, sn, 4, CT_OVL_VIDEO)->off = disp;
+      choice(PICK, R_SCALE, "Scaling", &s->scaleMode, NULL, sn, 4, CT_OVL_VIDEO)->off = disp;
       choice(PICK, R_ASPECT, "Aspect ratio", &s->aspect, NULL, an, 2, CT_OVL_VIDEO)->off = disp;
       choice(SEG, R_FILTER, "Filter", &s->linearFilter, NULL, fn, 2, CT_OVL_VIDEO);
-      add(HEAD, 0, "Wide picture");
-      choice(PICK, R_EDGES, "Top and bottom edges", &s->tallEdgeBlack, NULL, en, 2)->off = !disp;
-      onoff(R_SCENE, "Scene adjustments", &s->sceneAdjust)->off = s->widescreen == CT_WIDE_OFF;
-      onoff(R_BOTTOM, "Fill the bottom lines", &s->fillBottomLines);
-      add(HEAD, 0, "Motion");
-      onoff(R_MOTION, "Smooth motion", &s->interpolate);
+      add(HEAD, 0, "Borders and scenes");
+      choice(PICK, R_EDGES, "Top and bottom borders", &s->tallEdgeBlack, NULL, en, 2)->off = !disp;
+      onoff(R_SCENE, "Widescreen scene fixes", &s->sceneAdjust)->off = s->widescreen == CT_WIDE_OFF;
+      onoff(R_BOTTOM, "Remove bottom black bar", &s->fillBottomLines);
+      add(HEAD, 0, "Rendering");
+      onoff(R_MOTION, "Frame interpolation", &s->interpolate);
       choice(SEG, R_RES, "Internal resolution", &s->renderScale, rv, rn, 4);
       onoff(R_VSYNC, "VSync", &s->vsync, CT_OVL_VIDEO);
 #if !defined(__ANDROID__) && !defined(__SWITCH__)          // (there the window is the screen, and OpenGL ES the only way)
@@ -316,9 +315,9 @@ static void build(void) {
       static const int zv[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }; static const char* const zn[8] = { "1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x" };
       static const char* const bn[3] = { "SDL", "OpenGL", "Vulkan" };
       add(HEAD, 0, "Window");
-      onoff(R_FULL, "Full screen", &s->fullscreen, CT_OVL_VIDEO);
+      onoff(R_FULL, "Fullscreen", &s->fullscreen, CT_OVL_VIDEO);
       choice(PICK, R_WINDOW, "Window size", &s->windowScale, zv, zn, 8, CT_OVL_VIDEO)->off = s->fullscreen != 0;
-      choice(SEG, R_BACKEND, "Draw with", &s->backend, NULL, bn, 3, CT_OVL_RESTART);
+      choice(SEG, R_BACKEND, "Renderer", &s->backend, NULL, bn, 3, CT_OVL_RESTART);
       drivers(s);
       choice(PICK, R_DRIVER, "SDL driver", &g_drv, NULL, g_drvName, g_drvN, CT_OVL_RESTART)->off = s->backend != 0;
 #endif
@@ -326,37 +325,37 @@ static void build(void) {
     case T_SPEED: {
       static const int v[5] = { 100, 150, 200, 300, 400 }; static const char* const n[5] = { "1x", "1.5x", "2x", "3x", "4x" };
       add(HEAD, 0, "Game speed");
-      choice(SEG, R_BATTLE, "In battle", &s->battleSpeed, v, n, 5);
-      choice(SEG, R_FIELD, "Outside battle", &s->fieldSpeed, v, n, 5);
-      add(HEAD, 0, "Buttons while you play");
-      add(BIND, R_SLOWER, "Slower"); add(BIND, R_FASTER, "Faster");
+      choice(SEG, R_BATTLE, "Battle speed", &s->battleSpeed, v, n, 5);
+      choice(SEG, R_FIELD, "Field speed", &s->fieldSpeed, v, n, 5);
+      add(HEAD, 0, "Speed controls");
+      add(BIND, R_SLOWER, "Speed down"); add(BIND, R_FASTER, "Speed up");
       break; }
     case T_AUDIO: {
-      static const int vol[3] = { 0, 100, 5 }; static const char* const sy[2] = { "Frame-perfect", "Free" }; static const char* const always[1] = { "On with Free" };
+      static const int vol[3] = { 0, 100, 5 }; static const char* const sy[2] = { "Original", "Fast" }; static const char* const always[1] = { "On (Fast timing)" };
       static int zero; zero = 0;
       add(HEAD, 0, "Sound");
       slide(R_VOLUME, "Volume", &s->volume, vol); onoff(R_MUTE, "Mute", &s->mute);
-      add(HEAD, 0, "SNES timing");
-      choice(SEG, R_SYNC, "Sync", &s->sync, NULL, sy, 2);
-      if (s->sync == CT_SYNC_FREE) choice(PICK, R_INSTANT, "Instant sound uploads", &zero, NULL, always, 1)->off = true;
-      else onoff(R_INSTANT, "Instant sound uploads", &s->instantUploads);
+      add(HEAD, 0, "Timing");
+      choice(SEG, R_SYNC, "SNES timing", &s->sync, NULL, sy, 2);
+      if (s->sync == CT_SYNC_FREE) choice(PICK, R_INSTANT, "Fast music loading", &zero, NULL, always, 1)->off = true;
+      else onoff(R_INSTANT, "Fast music loading", &s->instantUploads);
       break; }
     case T_CONTROLS: {
       static const char* const dn[2] = { "Controller", "Keyboard" }, * const on[2] = { "Start + Select", "L3 + R3" };
-      static const char* const ln[3] = { "A at the bottom", "A on the right", "Swapped" };
+      static const char* const ln[3] = { "Xbox", "Nintendo", "Nintendo (swapped)" };
       static const int order[CT_BTN_COUNT] = { CT_BTN_A, CT_BTN_B, CT_BTN_X, CT_BTN_Y, CT_BTN_L, CT_BTN_R, CT_BTN_SELECT, CT_BTN_START, CT_BTN_UP, CT_BTN_DOWN, CT_BTN_LEFT, CT_BTN_RIGHT };
-      static const char* const does[CT_BTN_COUNT] = { "Up", "Down", "Left", "Right", "Confirm, talk", "Cancel, run", "Open the game\xE2\x80\x99s menu",
-                                                      "Change the party", "With R: flee a fight", "With L: flee a fight", "World map", "Pause a fight" };
-      if (g_keyboard) { add(HEAD, 0, "Buttons for"); choice(SEG, R_DEVICE, "Show", &g_dev, NULL, dn, 2); } else g_dev = 0;
-      add(HEAD, 0, "Game buttons");
+      static const char* const does[CT_BTN_COUNT] = { "Up", "Down", "Left", "Right", "Confirm / Talk", "Cancel / Run", "Game menu",
+                                                      "Switch party", "Escape battle (hold L + R)", "Escape battle (hold L + R)", "World map", "Pause battle" };
+      if (g_keyboard) { add(HEAD, 0, "Device"); choice(SEG, R_DEVICE, "Input device", &g_dev, NULL, dn, 2); } else g_dev = 0;
+      add(HEAD, 0, "Game controls");
       for (int i = 0; i < CT_BTN_COUNT; i++) add(BIND, order[i] ? order[i] : BINDS, does[order[i]]);
-      add(HEAD, 0, "Balthasar buttons");
-      add(BIND, R_SLOWER, "Slower"); add(BIND, R_FASTER, "Faster");
-      choice(PICK, R_OPENER, "Open this menu", &s->menuCombo, NULL, on, 2);
-      add(HEAD, 0, odinForm() ? "Odin" : "Controller");
-      choice(PICK, R_LETTERS, "Button letters", &s->padLetters, NULL, ln, 3);
-      onoff(R_STICK, "Left stick moves", &s->padStick);
-      add(BUTTON, R_RESET, "Reset buttons to defaults");
+      add(HEAD, 0, "Hotkeys");
+      add(BIND, R_SLOWER, "Speed down"); add(BIND, R_FASTER, "Speed up");
+      choice(PICK, R_OPENER, "Balthasar Menu", &s->menuCombo, NULL, on, 2);
+      add(HEAD, 0, "Controller");
+      choice(PICK, R_LETTERS, "Button layout", &s->padLetters, NULL, ln, 3);
+      onoff(R_STICK, "Left stick movement", &s->padStick);
+      add(BUTTON, R_RESET, "Reset controls");
       break; }
     case T_SCREEN: {
       static const int op[3] = { 10, 100, 5 }, sz[3] = { 50, 150, 10 }, sop[3] = { 20, 100, 5 };
@@ -365,19 +364,19 @@ static void build(void) {
       onoff(R_TOUCH, "Touch controls", &s->touchPad);
       slide(R_TOUCH_OP, "Opacity", &s->touchOpacity, op)->off = !s->touchPad;
       slide(R_TOUCH_SIZE, "Size", &s->touchScale, sz)->off = !s->touchPad;
-      add(HEAD, 0, "Button display");
-      onoff(R_SHOW, "Show while you play", &s->showPad);
+      add(HEAD, 0, "Input display");
+      onoff(R_SHOW, "Input display", &s->showPad);
       choice(PICK, R_POS, "Position", &s->showPadPos, NULL, pn, 4)->off = !s->showPad;
       slide(R_SIZE, "Size", &s->showPadSize, sz)->off = !s->showPad;
       slide(R_OPACITY, "Opacity", &s->showPadOpacity, sop)->off = !s->showPad;
       break; }
     default:
       add(HEAD, 0, "Game");
-      add(BUTTON, R_BACK, "Back to the game"); add(BUTTON, R_QUIT, "Quit the game");
+      add(BUTTON, R_BACK, "Resume game"); add(BUTTON, R_QUIT, "Quit game");
       add(HEAD, 0, "Settings");
-      add(BUTTON, R_RESTORE, "Restore all defaults");
+      add(BUTTON, R_RESTORE, "Reset all settings");
       add(HEAD, 0, "About");
-      add(INFO, R_PAD, "Controller"); add(INFO, R_DRAWN, "Drawn with");
+      add(INFO, R_PAD, "Controller"); add(INFO, R_DRAWN, "Renderer");
   }
 }
 static bool canSelect(const Row* r) { return r->t != HEAD && r->t != INFO; }
@@ -413,7 +412,7 @@ static int bindOwner(int code, int dev, int except) {      // the row that has i
   }
   return 0;
 }
-static const char* bindName(int id) { return id == R_SLOWER ? "Slower" : id == R_FASTER ? "Faster" : CtSettingsButtonName(btnOf(id)); }
+static const char* bindName(int id) { return id == R_SLOWER ? "Speed down" : id == R_FASTER ? "Speed up" : CtSettingsButtonName(btnOf(id)); }
 
 // ---- modes over the page ----
 // the paused menu's own clock: key repeat and the capture's countdown
@@ -653,56 +652,66 @@ static const char* helpOf(const Row* r, const char** title) {
   switch (r->id) {
     case R_WIDE:
       switch (s->widescreen) {
-        case CT_WIDE_OFF: return "How much of the scene you see at the sides. Menus and text boxes stay in the middle.\n-*Off:* the original picture, as on the SNES.\n~Other choices: 16:9, 16:10, 21:9, Full screen.";
-        case CT_WIDE_DISPLAY: return "How much of the scene you see at the sides. Menus and text boxes stay in the middle.\n-*Full screen:* fills your screen with more of the scene, in whole, sharp pixels. Scale and Aspect ratio don\xE2\x80\x99t apply.\n~Rooms smaller than the screen still have black sides.\n~Other choices: Off, 16:9, 16:10, 21:9.";
-        default: return "How much of the scene you see at the sides. Menus and text boxes stay in the middle.\n~Rooms smaller than the picture still have black sides.\n~Full screen fits the picture to your screen exactly."; }
-    case R_SCALE: return r->off ? "How the picture is fitted to the screen.\n~Doesn\xE2\x80\x99t apply while Widescreen is set to fill the screen."
-      : s->scaleMode == CT_SCALE_INTEGER ? "How the picture is fitted to the screen.\n-*Whole pixels:* every pixel the same size, with a border."
-      : s->scaleMode == CT_SCALE_STRETCH ? "How the picture is fitted to the screen.\n-*Stretch:* fills the screen and changes the picture\xE2\x80\x99s shape."
-      : s->scaleMode == CT_SCALE_OVERSCAN ? "How the picture is fitted to the screen.\n-*Overscan:* whole pixels that fill the height. Only lines the game keeps empty are cut."
-      : "How the picture is fitted to the screen.\n-*Fit:* as large as the screen allows, in the right shape.";
-    case R_ASPECT: return r->off ? "The picture\xE2\x80\x99s shape.\n~Doesn\xE2\x80\x99t apply while Widescreen is set to fill the screen."
-      : "The picture\xE2\x80\x99s shape.\n-*8:7 pixels:* square pixels.\n-*4:3 TV:* a little wider, as on an old TV.";
-    case R_FILTER: return "How pixels are enlarged.\n-*Sharp:* clean edges.\n-*Smooth:* softer edges.";
-    case R_EDGES: return r->off ? "What shows above and below a room shorter than the screen.\n~Needs Widescreen set to fill the screen."
-      : "What shows above and below a room shorter than the screen.\n-*Same as sides:* a sky or stars go on. Other rooms are black.\n-*Black:* always black.";
-    case R_SCENE: return r->off ? "Changes a few scenes that were drawn for the narrow picture.\n~Needs Widescreen." : "Changes a few scenes that were drawn for the narrow picture, such as three moons where there should be one.";
-    case R_BOTTOM: return "Draws the last 13 lines of the field and fights, which the SNES leaves black. Text boxes move down to match.";
-    case R_MOTION: return "Draws extra frames between the game\xE2\x80\x99s 60, so scrolling uses a faster screen, such as the Odin\xE2\x80\x99s 120 Hz.\n-*On:* smoother scrolling, shown one frame (about 16 ms) later.\n~Pauses while the game runs faster than 1x.";
-    case R_RES: return "How finely objects and the camera are placed as they move. Higher is smoother and needs more power.\n~With Smooth motion, 1x uses 4x.";
-    case R_VSYNC: return "Shows each picture when the screen is ready for it.\n-*Off:* less delay, but the picture can tear.";
-    case R_FULL: return "Fills the screen instead of using a window.";
-    case R_WINDOW: return r->off ? "The window\xE2\x80\x99s size.\n~Doesn\xE2\x80\x99t apply in full screen." : "The window\xE2\x80\x99s size, in multiples of the SNES picture.";
-    case R_BACKEND: return "The graphics system that draws the game.\n~Changes the next time the game starts.";
-    case R_DRIVER: return r->off ? "The driver SDL draws with.\n~Needs Draw with set to SDL." : "The driver SDL draws with. Automatic suits most computers.\n~Changes the next time the game starts.";
-    case R_BATTLE: return "How fast fights run. [slow] and [fast] change it during a fight.\n-*Above 1x:* music and sound effects speed up too, at their normal pitch. The play clock also runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
-    case R_FIELD: return "How fast everything outside fights runs. [slow] and [fast] change it while you play.\n-*Above 1x:* music and sound effects speed up too, at their normal pitch. The play clock also runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
-    case R_VOLUME: return "How loud the game is.";
-    case R_MUTE: return "Turns all sound off.";
-    case R_SYNC: return "Whether the game keeps the waits caused by the SNES\xE2\x80\x99s hardware.\n-*Free:* no black screen after a room or menu loads, no stop while music loads, and fights start and end sooner.\n-*Frame-perfect:* every wait as on the SNES. This is the default.\n~Applies at once. With Free, the play clock counts fewer frames.";
-    case R_INSTANT: return r->off ? "Loads new music without stopping the game.\n~Free already includes this." : "Loads new music without stopping the game. Scenes after a change of music start up to 0.6 seconds sooner.";
-    case R_DEVICE: return "Which buttons the list below shows and changes.";
+        case CT_WIDE_OFF: return "Shows more of the scene at the sides. Menus and text boxes stay centered.\n-*Off:* the original SNES picture.\n~Choices: Off, 16:9, 16:10, 21:9, Fill screen.";
+        case CT_WIDE_DISPLAY: return "Shows more of the scene at the sides. Menus and text boxes stay centered.\n-*Fill screen:* fills your whole screen using integer scaling. Scaling and Aspect ratio are not used.\n~Rooms smaller than the screen have black borders.";
+        default: return "Shows more of the scene at the sides. Menus and text boxes stay centered.\n~Rooms smaller than the picture have black borders. Fill screen matches your screen\xE2\x80\x99s exact shape."; }
+    case R_SCALE: return r->off ? "Sets how the picture fits the screen.\n~Not used when Widescreen is set to Fill screen."
+      : s->scaleMode == CT_SCALE_INTEGER ? "Sets how the picture fits the screen.\n-*Integer:* scales by whole numbers so every pixel is the same size. Leaves a black border on most screens."
+      : s->scaleMode == CT_SCALE_STRETCH ? "Sets how the picture fits the screen.\n-*Stretch:* fills the screen and ignores the aspect ratio."
+      : s->scaleMode == CT_SCALE_OVERSCAN ? "Sets how the picture fits the screen.\n-*Integer overscan:* fills the screen\xE2\x80\x99s height at a whole-number scale and crops the unused lines at the top and bottom.\n~Works like Integer when it would have to crop more than that, such as at 720p."
+      : "Sets how the picture fits the screen.\n-*Fit:* as large as possible without changing the aspect ratio.";
+    case R_ASPECT: return r->off ? "Sets the shape of the picture.\n~Not used when Widescreen is set to Fill screen."
+      : "Sets the shape of the picture.\n-*8:7 (SNES):* square pixels.\n-*4:3 (TV):* slightly wider, as on a CRT TV.";
+    case R_FILTER: return "Sets how pixels are scaled up.\n-*Sharp:* hard pixel edges.\n-*Smooth:* blends pixels for a softer picture.";
+    case R_EDGES: return r->off ? "Sets what appears above and below rooms shorter than the screen.\n~Requires Widescreen set to Fill screen."
+      : "Sets what appears above and below rooms shorter than the screen.\n-*Extend sky:* continues a sky or star background. Other rooms get black borders.\n-*Black:* always black borders.";
+    case R_SCENE: return r->off ? "Fixes scenes that look wrong in widescreen.\n~Requires Widescreen."
+      : "Fixes scenes that look wrong in widescreen, such as one that shows three moons instead of one.";
+    case R_BOTTOM: return "Shows the bottom 13 lines of the picture, which the SNES leaves black in the field and in battle. Text boxes move down to match.";
+    case R_MOTION: return odinForm() ? "Adds in-between frames for smoother movement on the Odin\xE2\x80\x99s 120 Hz screen. The game still runs at 60 FPS.\n-*On:* adds one frame (about 16 ms) of input lag.\n~Not used while the game speed is above 1x."
+      : "Adds in-between frames for smoother movement on screens above 60 Hz. The game still runs at 60 FPS.\n-*On:* adds one frame (about 16 ms) of input lag.\n~Not used while the game speed is above 1x.";
+    case R_RES: return "Renders the field at a higher resolution so characters and the camera move more smoothly. Higher values use more power.\n~Frame interpolation uses 4x when this is set to 1x.";
+    case R_VSYNC: return "Syncs frames to the screen\xE2\x80\x99s refresh rate to prevent tearing.\n-*Off:* less input lag, but the picture can tear.";
+    case R_FULL: return "Fills the screen instead of running in a window.";
+    case R_WINDOW: return r->off ? "Sets the window size.\n~Not used in fullscreen."
+      : "Sets the window size as a multiple of the SNES resolution.";
+    case R_BACKEND: return "Sets the graphics API used to draw the game.\n~Applies after a restart.";
+    case R_DRIVER: return r->off ? "Sets the graphics driver SDL uses.\n~Requires Renderer set to SDL."
+      : "Sets the graphics driver SDL uses. Automatic works for most computers.\n~Applies after a restart.";
+    case R_BATTLE: return "Sets the game speed in battle. [slow] and [fast] also change it during a battle.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.\n~Separate from the game\xE2\x80\x99s Battle Speed setting.";
+    case R_FIELD: return "Sets the game speed outside battle, including cutscenes and the world map. [slow] and [fast] also change it while you play.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
+    case R_VOLUME: return "Sets the volume of music and sound effects.";
+    case R_MUTE: return "Turns off all sound.";
+    case R_SYNC: return "Sets whether to keep the SNES\xE2\x80\x99s loading pauses.\n-*Original:* keeps every pause, as on the SNES.\n-*Fast:* skips the black screens after rooms and menus load and the pauses while music loads. Battles start and end sooner.\n~The play clock counts less time with Fast.";
+    case R_INSTANT: return r->off ? "Loads new music without pausing the game.\n~Always on when SNES timing is set to Fast."
+      : "Loads new music without pausing the game. Scenes that change the music start up to 0.6 seconds sooner.";
+    case R_DEVICE: return "Sets which controls are shown below, controller or keyboard.";
     case R_OPENER:
       if (s->menuCombo == CT_MENU_STICKS)
-        return odinForm() ? "Press both sticks in together.\n~Other choice: [Start] + [Select]. The Back button also opens this menu, and it can\xE2\x80\x99t be turned off."
-                          : "Press both sticks in together.\n~Other choice: [Start] + [Select]. F1 always opens this menu too.";
-      return odinForm() ? "Press both together. Start and Select alone still go to the game.\n~Other choice: [L3] + [R3]. The Back button also opens this menu, and it can\xE2\x80\x99t be turned off."
-                        : "Press both together. Start and Select alone still go to the game.\n~Other choice: [L3] + [R3]. F1 always opens this menu too.";
-    case R_LETTERS: return s->padLetters == CT_LETTERS_SWAPPED ? "Where A is printed on your controller.\n-*Swapped:* A is on the right, but the controller reports it as B. This fits the Odin\xE2\x80\x99s Xbox controller style.\n~If A and B act the wrong way round, try the next choice."
-      : s->padLetters == CT_LETTERS_A_RIGHT ? "Where A is printed on your controller.\n-*A on the right:* as on the SNES and the Odin.\n~If A and B act the wrong way round, choose Swapped."
-      : "Where A is printed on your controller.\n-*A at the bottom:* as on an Xbox controller.\n~If A and B act the wrong way round, try the next choice.";
-    case R_STICK: return "The left stick moves your party, like the d-pad.";
-    case R_RESET: return "Puts every button and key back to its default. Nothing else changes.";
-    case R_TOUCH: return "The d-pad and buttons drawn over the game for playing by touch.\n-*Off:* they never appear, even if you touch the screen.\n-*On:* they appear when you touch the screen and hide when you press a real button.\n~You can tap this menu either way.";
-    case R_TOUCH_OP: return r->off ? "How solid the touch controls look.\n~Needs Touch controls." : "How solid the touch controls look.";
-    case R_TOUCH_SIZE: return r->off ? "How large the touch controls are.\n~Needs Touch controls." : "How large the touch controls are.";
-    case R_SHOW: return "A small SNES pad over the game. It lights each button the game receives.\n~Hidden while the touch controls are on screen.";
-    case R_POS: return r->off ? "The corner the button display sits in.\n~Needs Show while you play." : "The corner the button display sits in. It lights each button the game receives.";
-    case R_SIZE: return r->off ? "How large the button display is.\n~Needs Show while you play." : "How large the button display is.";
-    case R_OPACITY: return r->off ? "How solid the button display looks.\n~Needs Show while you play." : "How solid the button display looks.";
+        return odinForm() ? "Press [L3] and [R3] together (click both sticks) to open this menu.\n~Other choice: [Start] + [Select]. The Back button always opens it too."
+                          : "Press [L3] and [R3] together (click both sticks) to open this menu.\n~Other choice: [Start] + [Select]. F1 always opens it too.";
+      return odinForm() ? "Press [Start] and [Select] together to open this menu. Each button still works in the game on its own.\n~Other choice: [L3] + [R3]. The Back button always opens it too."
+                        : "Press [Start] and [Select] together to open this menu. Each button still works in the game on its own.\n~Other choice: [L3] + [R3]. F1 always opens it too.";
+    case R_LETTERS: return s->padLetters == CT_LETTERS_SWAPPED ? "Match this to the A button on your controller.\n-*Nintendo (swapped):* A is on the right, but the controller reports it as B. Use this with the Odin\xE2\x80\x99s Xbox controller style.\n~If A and B are reversed, try another layout."
+      : s->padLetters == CT_LETTERS_A_RIGHT ? "Match this to the A button on your controller.\n-*Nintendo:* A is on the right, as on the SNES and the Odin.\n~If A and B are reversed, choose Nintendo (swapped)."
+      : "Match this to the A button on your controller.\n-*Xbox:* A is at the bottom.\n~If A and B are reversed, try another layout.";
+    case R_STICK: return "Moves your party with the left stick as well as the d-pad.";
+    case R_RESET: return "Resets all controller and keyboard bindings to their defaults. Other settings are kept.";
+    case R_TOUCH: return "Shows an on-screen d-pad and buttons.\n-*On:* they appear when you touch the screen and hide when you use a controller.\n~This menu works by touch either way.";
+    case R_TOUCH_OP: return r->off ? "Sets the opacity of the touch controls. Lower is more transparent.\n~Requires Touch controls."
+      : "Sets the opacity of the touch controls. Lower is more transparent.";
+    case R_TOUCH_SIZE: return r->off ? "Sets the size of the touch controls.\n~Requires Touch controls."
+      : "Sets the size of the touch controls.";
+    case R_SHOW: return "Shows a small SNES controller on screen that lights up the buttons you press.\n~Hidden while the touch controls are on screen.";
+    case R_POS: return r->off ? "Sets which corner the input display appears in.\n~Requires Input display."
+      : "Sets which corner the input display appears in.";
+    case R_SIZE: return r->off ? "Sets the size of the input display.\n~Requires Input display."
+      : "Sets the size of the input display.";
+    case R_OPACITY: return r->off ? "Sets the opacity of the input display. Lower is more transparent.\n~Requires Input display."
+      : "Sets the opacity of the input display. Lower is more transparent.";
     case R_BACK: return "Closes this menu. Your settings are saved.";
-    case R_RESTORE: return "Puts every setting in this menu back to its default, buttons included. Your saves are not touched.\n~Asks first.";
-    case R_QUIT: return "Closes the game. Progress since your last save is lost.\n~Asks first. Your settings are saved.";
+    case R_RESTORE: return "Resets all settings and controls in this menu to their defaults. Your saves are kept.";
+    case R_QUIT: return "Closes the game. Progress since your last save will be lost.";
     default: return "";
   }
 }
@@ -839,13 +848,13 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
     if (cap || conf) snprintf(tb, sizeof tb, "New %s for %s", g_dev ? "key" : "button", bindName(r->id));
     else if (r->id == R_SLOWER || r->id == R_FASTER) snprintf(tb, sizeof tb, "%s", r->label);
     else if (btnOf(r->id) <= CT_BTN_RIGHT) snprintf(tb, sizeof tb, "%s", r->label);
-    else { snprintf(tb, sizeof tb, "%s: %s", bindName(r->id), r->label); char* q = strchr(tb, ':') + 2; if (*q >= 'A' && *q <= 'Z') *q = (char)(*q + 32); }
+    else snprintf(tb, sizeof tb, "%s: %s", bindName(r->id), r->label);
     title = tb;
-    t = cap ? (g_dev ? "Press any key." : odinForm() ? "Press any button on the Odin." : "Press any button on the controller.") : conf ? ""
-      : r->id == R_SLOWER ? "Slows the game down one step, for where you are: a fight, or anywhere else.\n~Press [ok] or tap the row, then press the button you want. [clear] removes it."
-      : r->id == R_FASTER ? "Speeds the game up one step, for where you are: a fight, or anywhere else.\n~Press [ok] or tap the row, then press the button you want. [clear] removes it."
-      : g_dev ? "Press [ok] or click the row, then press the key you want.\n~In this menu the arrows, Enter and Esc always work, whatever you bind."
-      : "Press [ok] or tap the row, then press the button you want.\n~In this menu the d-pad, [A] and [B] always work as printed, whatever you bind.";
+    t = cap ? (g_dev ? "Press any key." : odinForm() ? "Press any button on the Odin." : "Press any controller button.") : conf ? ""
+      : r->id == R_SLOWER ? "Lowers the game speed one step. In battle it changes Battle speed, elsewhere Field speed.\n~Press [ok] or tap the row to rebind. [clear] removes the binding."
+      : r->id == R_FASTER ? "Raises the game speed one step. In battle it changes Battle speed, elsewhere Field speed.\n~Press [ok] or tap the row to rebind. [clear] removes the binding."
+      : g_dev ? "Press [ok] or click the row, then press a key.\n~The arrow keys, Enter and Esc always work in this menu."
+      : "Press [ok] or tap the row, then press a button.\n~The d-pad, [A] and [B] always work in this menu.";
   }
   const bool device = (bind && !cap && !g_dev) || r->id == R_OPENER || r->id == R_LETTERS;
   const bool drawn = odinForm();                           // (the drawing is the Odin's)
@@ -879,14 +888,14 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
     const float k = pw / 1920 * (float)s->showPadSize / 100; float px, py; padPlace(pw, ph, k, &px, &py);
     snesPad(ix + px, cy + py, k, padBits(CtPadLive()), (float)s->showPadOpacity / 100);
     edge(ix, cy, pw, ph, HEX(0xa88140), 2);
-    text(BODY, 30, ix, cy + ph + 36, SOFT, "Live preview: press buttons to light them.");
+    text(BODY, 30, ix, cy + ph + 36, SOFT, "Preview. Press a button to test it.");
   }
   if (cap) {
     const float left = fmaxf(0.f, (float)(Sint32)(g_capEnd - menuNowMs()) / 1000.f), rx = ix + 85, ry = cy + 26 + 85;
     ring(rx, ry, 74, HEX(0x432c1d), 13);
     D->PathArcTo(P(rx, ry), 74 * V.u, -1.5708f, -1.5708f + 6.2832f * left / 5, 48); D->PathStroke(GATEHI, 0, fmaxf(1.f, 13 * V.u));
     char n[8]; snprintf(n, sizeof n, "%d", (int)ceilf(left)); textC(BOLD, 70, rx, ry, WHITE, n);
-    flow(ix + 202, ry - 45, iw - 202, 34, INK, "Nothing changes if you wait 5 seconds.", true);
+    flow(ix + 202, ry - 45, iw - 202, 34, INK, "Cancels after 5 seconds.", true);
     const float by = ry + 85 + 26;
     bar(ix, by, iw, 88, false); textC(BODY, 36, ix + iw / 2, by + 44, INK, "Cancel"); hit(ix, by, iw, 88, H_CANCEL);
   }
@@ -900,19 +909,18 @@ static void dialog(void) {
     snprintf(code, sizeof code, "%s", g_dev ? keyLabel(g_capCode) : CtPadLabel(g_capCode));
     snprintf(old, sizeof old, "%s", bindLabel(g_capId, g_dev));
     const bool own = g_capOther == R_SLOWER || g_capOther == R_FASTER, none = !strcmp(old, "None");
-    if (own) snprintf(title, sizeof title, "%s is already %s", code, bindName(g_capOther));
-    else snprintf(title, sizeof title, "%s is already the game\xE2\x80\x99s %s", code, bindName(g_capOther));
-    snprintf(textB, sizeof textB, "You pressed [%s] for %s.", code, bindName(g_capId));
-    snprintf(l[0], sizeof l[0], none ? "Move it" : "Swap them"); snprintf(l[1], sizeof l[1], "Change nothing");
+    snprintf(title, sizeof title, own ? "%s is already used for %s" : "%s is already used for SNES %s", code, bindName(g_capOther));
+    snprintf(textB, sizeof textB, "You chose [%s] for %s.", code, bindName(g_capId));
+    snprintf(l[0], sizeof l[0], none ? "Reassign" : "Swap"); snprintf(l[1], sizeof l[1], "Cancel");
     if (none) snprintf(rt[0], sizeof rt[0], "%s will have no %s", bindName(g_capOther), g_dev ? "key" : "button");
     else snprintf(rt[0], sizeof rt[0], "%s uses [%s] %s uses [%s]", bindName(g_capId), code, bindName(g_capOther), old);
     if (!none) snprintf(rt[1], sizeof rt[1], "%s stays on [%s]", bindName(g_capId), old);
   } else if (g_mode == M_QUIT) {
-    snprintf(title, sizeof title, "Quit the game?"); snprintf(textB, sizeof textB, "Progress since your last save is lost.");
-    snprintf(l[0], sizeof l[0], "Quit"); snprintf(l[1], sizeof l[1], "Keep playing");
+    snprintf(title, sizeof title, "Quit game?"); snprintf(textB, sizeof textB, "Progress since your last save will be lost.");
+    snprintf(l[0], sizeof l[0], "Quit"); snprintf(l[1], sizeof l[1], "Cancel");
   } else {
-    snprintf(title, sizeof title, "Restore all defaults?"); snprintf(textB, sizeof textB, "Every setting in this menu changes back, buttons included.");
-    snprintf(l[0], sizeof l[0], "Restore"); snprintf(l[1], sizeof l[1], "Keep my settings");
+    snprintf(title, sizeof title, "Reset all settings?"); snprintf(textB, sizeof textB, "All settings and controls return to their defaults. Your saves are kept.");
+    snprintf(l[0], sizeof l[0], "Reset"); snprintf(l[1], sizeof l[1], "Cancel");
   }
   g_hits = 0;
   rect(0, 0, V.W, V.H, IM_COL32(10, 4, 4, 140));
@@ -947,10 +955,10 @@ static float prompts(const Row* r) {                       // right to left alon
   struct Pr { const char* t; const char* g[2]; int pad; } p[5]; int n = 0;
   const char* ok = g_keys ? "Enter" : "A", * back = g_keys ? "Esc" : "B";
   auto put = [&](const char* t, const char* a, const char* b, int pad) { Pr q = { t, { a, b }, pad }; p[n++] = q; };
-  if (g_mode == M_CAPTURE) put(g_dev ? "Esc cancels" : "Every button can be bound here, so cancel by touch or by waiting", NULL, NULL, 0);
-  else if (answers()) { put("Choose", NULL, NULL, 1); put("Select", ok, NULL, 0); put("Cancel", back, NULL, 0); }
+  if (g_mode == M_CAPTURE) put(g_dev ? "Esc cancels" : "Tap Cancel or wait 5 seconds to cancel", NULL, NULL, 0);
+  else if (answers()) { put("Navigate", NULL, NULL, 1); put("Select", ok, NULL, 0); put("Cancel", back, NULL, 0); }
   else {
-    put("Choose", NULL, NULL, 1);
+    put("Navigate", NULL, NULL, 1);
     if (r->t == BIND) { put("Rebind", ok, NULL, 0); put("Clear", g_keys ? "Del" : "Y", NULL, 0); }
     else if (r->t == BUTTON) put("Select", ok, NULL, 0);
     else if (!r->off) put("Change", NULL, NULL, 2);
@@ -995,8 +1003,8 @@ int CtMenuFrame(ImDrawList* d, const CtMenuHost* h) {
   if (!V.compact) { rect(cx, top, 3, V.H - top, LINE); rect(cx + cw - 3, top, 3, V.H - top, LINE); }
   float vy = top + 16;
   if (g_tab == T_CONTROLS && !V.compact) {
-    text(BODY, 28, lx + 4, top + 32, SOFT, "In the game");
-    text(BODY, 28, lx + lw * .55f + 3, top + 32, SOFT, g_dev ? "On the keyboard" : odinForm() ? "On the Odin" : "On the controller");
+    text(BODY, 28, lx + 4, top + 32, SOFT, "Action");
+    text(BODY, 28, lx + lw * .55f + 3, top + 32, SOFT, g_dev ? "Key" : "Button");
     vy = top + 58;
   }
   const float vh = V.H - strip - vy;
@@ -1057,7 +1065,7 @@ int CtMenuFrame(ImDrawList* d, const CtMenuHost* h) {
   if (!V.compact) helpPanel(sr, h);
   else {
     const float hy = V.H - 66 - 150; const char* title; const char* t = helpOf(sr, &title);
-    if (sr->t == BIND) t = g_dev ? "Press [ok] or click the row, then press the key you want." : "Press [ok] or tap the row, then press the button you want.";
+    if (sr->t == BIND) t = g_dev ? "Press [ok] or click the row, then press a key." : "Press [ok] or tap the row, then press a button.";
     char left[96];
     if (g_mode == M_CAPTURE) { const int sec = (int)((Sint32)(g_capEnd - menuNowMs()) + 999) / 1000;
       snprintf(left, sizeof left, "Press the new %s for %s. Tap here to cancel. (%d)", g_dev ? "key" : "button", bindName(g_capId), sec < 0 ? 0 : sec); t = left;
