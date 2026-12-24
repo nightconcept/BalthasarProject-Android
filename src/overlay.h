@@ -1,4 +1,4 @@
-// overlay.h - the F1 options overlay (Dear ImGui over the game's picture). C interface; src/overlay.cpp implements it
+// overlay.h - the Balthasar Menu, the options over the game's picture (src/menu_ui.cpp, drawn with Dear ImGui). C interface; src/overlay.cpp implements it
 // when third_party/imgui is present (CT_HAVE_IMGUI), src/overlay_stub.c otherwise (no overlay, F1 does nothing).
 // The host (field.c) runs it modal: the game stands still while it is open. The options it edits are settings.h's.
 #ifndef CT_OVERLAY_H
@@ -34,13 +34,15 @@ int  CtOverlayFrame(void);
 void CtOverlayRender(void);                               // draw it (after the host drew the game picture)
 struct _SDL_GameController;
 void CtOverlaySetPad(struct _SDL_GameController* pad);    // the player's controller (the only one it hears), or NULL
-void CtOverlaySelectTab(int tab);                         // (CT_OVERLAY_SHOT) open on tab 0..4 next frame
+void CtOverlaySelectTab(int tab);                         // (CT_OVERLAY_SHOT) open on tab 0..5 next frame
 // Over the picture the host just drew, outside the modal overlay: the virtual gamepad (touchpad.h) and lines of text in a
 // box at the top; either may be NULL. One frame of ImGui for both.
 struct CtTouchDraw;
 void CtOverlayDraw(const struct CtTouchDraw* pad, const char* notice);
 // A short line in the picture's top right corner (the game speed, when it changes), drawn by CtOverlayDraw. NULL or "" = none.
 void CtOverlaySetNote(const char* text);
+void CtOverlaySetPadHeld(uint32_t buttons);               // the button display's lit buttons (1 << CT_BTN_*)
+void CtOverlayOpened(void);                               // the modal starts: no button held from before counts
 #ifdef __cplusplus
 }
 #endif

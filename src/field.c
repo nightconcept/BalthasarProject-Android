@@ -109,6 +109,7 @@
 #include "field_load.h"
 #include "field_battle.h"
 #include "field_pad.h"
+#include "padmap.h"
 #include "field_menubuf.h"
 #include "field_lock.h"
 #include "field_main.h"
@@ -503,6 +504,11 @@ static void hostDrawPicture(CtPresenter* pr) {
     if (pad) {
       int ow = 0, oh = 0; CtPresentOutputSize(pr, &ow, &oh); CtTouchPadSetOutput(ow, oh);
       CtTouchPadBuild(&td); }
+    else if (CtSettingsGet()->showPad && !g_hostInOptions) {
+      const uint16_t w = fieldKeyPad();                    // the button display: what the game receives
+      uint32_t lit = 0;
+      for (int b = 0; b < CT_BTN_COUNT; b++) if (w & PAD_OF_BTN[b]) lit |= 1u << b;
+      CtOverlaySetPadHeld(lit); }
     if (!g_hostInOptions) CtOverlayDraw(pad ? &td : NULL, hostNoticeText()); }
   else CtPresentDraw(pr, NULL, 0);
 }
@@ -1569,10 +1575,13 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
   if (dev) SDL_PauseAudioDevice(dev, 1);
   int open = 1, quit = 0;
   g_hostInOptions = 1; CtTouchPadReset();            // the overlay takes the fingers (no button stays held)
+  CtOverlayOpened();
   SDL_ShowCursor(SDL_ENABLE);                        // the overlay is clicked
   while (open) {
     SDL_Event e;
+    char shot[256];
     fieldPadTest(1);
+    CtPadScriptStep();
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_QUIT) { quit = 1; open = 0; }
       else if (fieldPadEvent(&e)) continue;          // a controller came or went, or it is controller 2's button
@@ -1590,6 +1599,7 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
     if (ch & CT_OVL_QUIT) { quit = 1; open = 0; }
     hostDrawPicture(pr);
     CtOverlayRender();
+    if (CtPadScriptShot(shot, sizeof shot)) CtPresentSaveBMP(pr, shot);
     CtPresentSwap(pr);
     if (!CtSettingsGet()->vsync) SDL_Delay(16);
   }
@@ -1598,6 +1608,7 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
 #endif
   CtSettingsSave();
   g_hostInOptions = 0; CtTouchPadReset();
+  fieldPadSwallow();                                 // the button that closed it is not the game's
   g_hostCursorMoveMs = SDL_GetTicks();               // the cursor's idle time starts at the close
   g_hostT0 = -1.0; g_hostFrames = 0;                 // the pause is not a stall to catch up on
   if (dev) { SDL_ClearQueuedAudio(dev); SDL_PauseAudioDevice(dev, 0); }
@@ -1609,11 +1620,10 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
 static int g_speedBakeOwed = 0;         // the map's picture changed on a frame that was not shown
 // CT_SPEED=<percent> (check): that speed in both, in a run with no settings file.
 static void hostSpeedFrame(FieldMain* fm) {
-  static int was[2], env = -1;
+  static int env = -1;
   if (env < 0) { const char* e = getenv("CT_SPEED"); env = e && *e ? CtSpeedClamp(atoi(e)) : 0; }
   CtSettings* st = CtSettingsGet();
-  int dir = fm->speedReq;
-  for (int i = 0; i < 2; i++) { int on = fieldPadTrigger(i); if (on && !was[i]) dir = i ? 1 : -1; was[i] = on; }
+  const int pe = fieldSpeedEdge(), dir = pe ? pe : fm->speedReq;
   const int fixed = fm->menuPhase || (fm->seqOpen > 0 && fm->raceOn);
   int* own = fm->battlePhase ? &st->battleSpeed : &st->fieldSpeed;
   if (dir && !fixed && g_hostInteractive) {
@@ -2068,6 +2078,10 @@ int main(int argc, char** argv) {
     // The stick has no button event that says the controller is in use: a push of it does.
     { static uint16_t stickPrev = 0; uint16_t sp = fieldStickPad(), se = (uint16_t)(sp & ~stickPrev); stickPrev = sp;
       if (se && !g_padUsed) { g_padUsed = 1; CtTouchPadReset(); } }
+    // The controller's buttons, a press shorter than the frame included (fieldKeyPad reads them). The two buttons that open
+    // the menu together are taken out before the game sees them (padmap.h).
+    if (CtPadFrame(hostNowMs(), g_hostInteractive && CtOverlayAvailable())) fm->optionsReq = 1;
+    if (CtPadPressed() && !g_padUsed) { g_padUsed = 1; CtTouchPadReset(); }
     // The options overlay (F1): the game stands still -- no tick, no sound -- while the player edits settings.h's options
     // over the last picture; they are saved on close, and the host clock re-anchors so the pause costs no catch-up.
 #ifdef __APPLE__
@@ -2097,7 +2111,7 @@ int main(int argc, char** argv) {
             g_motIdx ^= 1; hostUploadPictureAt(fm->pr, g_lastShown, g_lastShownW, 256, 0); g_motIdx ^= 1;
           } else hostUploadPicture(fm->pr, fm->fb);
           if (tab == 9) hostDrawPicture(fm->pr);             // (:9 -- the picture alone, no overlay)
-          else for (int i = 0; i < 3; i++) { CtOverlaySelectTab(tab); CtOverlayFrame(); hostDrawPicture(fm->pr); CtOverlayRender(); }
+          else for (int i = 0; i < 30; i++) { CtOverlaySelectTab(tab); CtOverlayFrame(); hostDrawPicture(fm->pr); CtOverlayRender(); }
           int ow, oh; CtPresentOutputSize(fm->pr, &ow, &oh);
           CtPresentSaveBMP(fm->pr, path);
           printf("overlay-shot: f%d tab %d -> %s (%dx%d)\n", fm->frameNo, tab, path, ow, oh);

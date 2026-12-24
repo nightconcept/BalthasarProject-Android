@@ -30,11 +30,11 @@ uint16_t fieldStickPad(void);
 uint16_t fieldTouchPad(void);
 uint16_t fieldKeyPad(void);
 uint16_t fieldKeyPadOf(SDL_Scancode sc);
-uint16_t fieldPadButtonOf(int button);
 void fieldPadOpen(void);
 int fieldPadEvent(const SDL_Event* e);  // 1 = done with it: a controller came or went, or it is not the player's
 void fieldPadTest(int inOptions);      // CT_VPADS (harness): once per poll, the frame's or the F1 window's
-int  fieldPadTrigger(int right);       // L2 / R2 held
+int  fieldSpeedEdge(void);              // the game speed's buttons, this pass: -1 slower, +1 faster
+void fieldPadSwallow(void);            // the menu closed: what is still held is not the game's
 uint16_t fieldLockInputBits(int scripted, int dx, int dy, int a, int b, int st, int x, int frameNo);
 void fieldPadNmi(uint16_t serial);
 void fieldPadNmiDeaf(uint16_t serial);

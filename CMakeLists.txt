@@ -49,7 +49,7 @@ set(CT_SRC_ENGINE src/scene.c src/tile_ids.c src/lz.c src/assets.c src/ct_vm.c s
 # The host's presentation: the options, the picture (SDL_Renderer / OpenGL / Vulkan), the frames between, the
 # widescreen and its art.
 set(CT_SRC_HOST src/settings.c src/present.c src/present_vk.c src/motion.c src/fieldnative.c src/hdraster.c src/artpack.c src/artmap.c src/maphd.c src/png.c src/widext.c
-                src/scene_art.c src/speed.c)
+                src/scene_art.c src/speed.c src/padmap.c)
 # The sound machine in C (src/audio.c; disasm/notes/audio_spc_driver.md).
 set(CT_SRC_SOUND src/audio.c src/sound/driver.c src/sound/lockstep.c src/sound/machine.c src/sound/coro.c
                  src/sound/keep_music.c
@@ -292,12 +292,12 @@ if(CT_SDL_INC)
       target_include_directories(ct_imgui PUBLIC ${VULKAN_INC})
       target_compile_definitions(ct_imgui PUBLIC IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
     endif()
-    target_sources(Belthasar PRIVATE src/overlay.cpp src/launcher_ui.cpp)   # + the ROM screen (src/launcher.h)
+    target_sources(Belthasar PRIVATE src/overlay.cpp src/menu_ui.cpp src/launcher_ui.cpp)   # + the ROM screen (src/launcher.h)
     target_compile_definitions(Belthasar PRIVATE CT_HAVE_IMGUI)
     target_include_directories(Belthasar PRIVATE ${IMGUI_DIR})
     target_link_libraries(Belthasar ct_imgui)
     if(MSVC)
-      set_source_files_properties(src/overlay.cpp PROPERTIES COMPILE_OPTIONS "/utf-8")   # read as UTF-8 (it is ASCII today)
+      set_source_files_properties(src/overlay.cpp src/menu_ui.cpp PROPERTIES COMPILE_OPTIONS "/utf-8")   # read as UTF-8 (it is ASCII today)
     endif()
   else()
     target_sources(Belthasar PRIVATE src/overlay_stub.c src/launcher_ui_stub.c)

@@ -47,6 +47,7 @@ void          CtPresentOutputSize(CtPresenter* p, int* w, int* h);    // the dra
 int           CtPresentSaveBMP(CtPresenter* p, const char* path);     // what was drawn since the last swap; 1 = saved
 SDL_Renderer* CtPresentSdlRenderer(CtPresenter* p);       // CT_BACKEND_SDL: the renderer (the overlay's), else NULL
 void*         CtPresentGlContext(CtPresenter* p);         // CT_BACKEND_OPENGL: the context, else NULL
+void*         CtPresentTexture(CtPresenter* p);           // the frame's texture as ImGui draws it, or NULL (Vulkan)
 struct CtVk*  CtPresentVk(CtPresenter* p);                // CT_BACKEND_VULKAN: the backend (present_vk.h), else NULL
 #ifdef __cplusplus
 }

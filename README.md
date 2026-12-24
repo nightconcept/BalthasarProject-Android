@@ -102,7 +102,7 @@ the characters and enemies, on the field and in fights, and the scenery they sta
 
 The pack in the picture is only an example: a script ([`tools/release/example_pack.py`](tools/release/example_pack.py))
 smooths the game's own figures. No pack comes with the project. To use one, put its folder in `packs/`, in the game's
-folder, and pick it in F1, *Video*, *Art pack*. To draw one, *Export the party's art* and *Export the scenery* on the same
+folder, and pick it in the Balthasar Menu, *Video*, *Art pack*. To draw one, *Export the party's art* and *Export the scenery* on the same
 tab write the game's pictures from your own copy: copy that folder and draw on the copy. The exported pictures are the
 game's art, so share only what you drew.
 
@@ -112,9 +112,9 @@ shadows, numbers and cursors. The guide, with the commands that export any figur
 
 ### The options
 
-The mods are switched on in the F1 overlay. With every option at its default, the game is the vanilla game:
+The mods are switched on in the Balthasar Menu (Start + Select, or F1). With every option at its default, the game is the vanilla game:
 
-<p align="center"><img src="docs/media/options-overlay.png" alt="The F1 options overlay, Video tab" width="796"></p>
+<p align="center"><img src="docs/media/options-overlay.png" alt="The Balthasar Menu, Video tab" width="796"></p>
 
 ## Status
 
@@ -132,7 +132,7 @@ own end (below); the game is **not yet verified playable from start to finish** 
 | Overworld | Works | Camera and tilemap streaming, the Epoch and its time gauge, the Dactyls, the world map, the ferry, birds and boats, party followers, zoned music. |
 | Sound | Works | The bank `$C7` driver upload, the song loader, the command channel, and the sound processor's program itself as C (`src/sound/`), sample-exact against the vendored SPC700/DSP it replaced. |
 | Title and attract | Works | The title sequence is the overlay's own machine; the attract demo is audited against the cartridge frame by frame. |
-| Mods (F1) | Works | Widescreen (fixed shapes, or a picture that fills your display) with the Steam margins, the scene adjustments, [art packs](#art-packs), internal resolution, frames between (60+ fps), the overscan scale, following the screen's refresh, and one switch to [ignore the SNES's limits](#the-f1-options-overlay) (no loading waits, instant music, no missing sprite pieces, the bottom lines). Opt-in; with every option at its default the game is the vanilla game. |
+| Mods | Works | Widescreen (fixed shapes, or a picture that fills your display) with the Steam margins, the scene adjustments, [art packs](#art-packs), internal resolution, frames between (60+ fps), the overscan scale, following the screen's refresh, and one switch to [ignore the SNES's limits](#the-f1-options-overlay) (no loading waits, instant music, no missing sprite pieces, the bottom lines). Opt-in; with every option at its default the game is the vanilla game. |
 
 ### Not done
 
@@ -247,7 +247,7 @@ The battery save lives in `ct_sram.srm` (`CT_SRAM` sets another path; `CT_SRAM_F
 
 ### Controls
 
-The keyboard is one SNES pad. A controller works too, mapped by position.
+The keyboard is one SNES pad. A controller works too, mapped by position. Both can be changed in the menu.
 
 | SNES | Key | | SNES | Key |
 |---|---|---|---|---|
@@ -259,25 +259,29 @@ The keyboard is one SNES pad. A controller works too, mapped by position.
 
 **L2 / R2** (or the **-** / **=** keys) make the game slower / faster, 1x to 4x (the Speed tab below).
 
-Other keys: **F1** (or the controller's Guide button; on the Switch a click of the right stick, on Android the Back button or
-the on-screen MENU button) opens the options overlay; **F5 / F9** write and read a debug
+**Start + Select** together open the Balthasar Menu, as do **F1** and the controller's Guide button (on the Switch a click of
+the right stick, on Android the Back button or the on-screen MENU button). Other keys: **F5 / F9** write and read a debug
 snapshot (`ct_debug.*`, used to report bugs: if the game freezes while the music plays on, press F5 at once); **Esc**
 quits. If Belthasar crashes, it writes `ct_crash.txt` (and a snapshot, `ct_crash.state`) in its folder: attach the
 `.txt` to your report. Holding L + R + Select + Start restarts the game, as on
 the cartridge.
 
-### The F1 options overlay
+### The Balthasar Menu
 
-The overlay pauses the game. Settings are kept in `ct_settings.ini` next to the executable, or in the game's data
+The menu pauses the game. Settings are kept in `ct_settings.ini` next to the executable, or in the game's data
 folder in the macOS app and on Android and the Switch (`CT_SETTINGS` sets another path). Headless runs never read that file, so the test suite always sees the defaults.
 
 | Tab | Options |
 |---|---|
-| Video | Window or fullscreen, window size, scaling (fit / integer / **integer, overscan** -- the next integer factor up, filling the screen's height and cutting only lines the game keeps empty -- / stretch), aspect (square pixels or 4:3), filtering, vsync, backend (SDL with its render driver, OpenGL 3.3 -- 4.1 on macOS -- or Vulkan; applied at the next start; Android and the Switch are always fullscreen and have SDL only). The mods live here too: **widescreen** (off, 16:9, 16:10, 21:9, or the display's: whole pixels, no border), what shows **past a room's top and bottom** (with the display's picture), the **Steam margins** (from your Steam copy), the **scene adjustments**, the **art pack**, with buttons that export the party's art and the scenery, **internal resolution** (1x to 4x), **frames between** (draws the picture at the display's refresh rate between two 60 Hz frames, at a cost of one frame of latency), **follow the screen's refresh** (with VSync on a screen near 60 Hz, one game frame per refresh) |
-| Audio | Volume, mute |
-| Controls | Two keys and a controller button for each SNES button; the left stick as the d-pad; restore defaults. On Android, the on-screen gamepad, its opacity and its size |
-| SNES limits | **Ignore the SNES's limits** turns on all of these mods at once; each can be set on its own. **No loading waits** (free sync): waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Instant music loading** (always on with no loading waits): a new song or a battle's sound set loads at once. **The music keeps its voices**: a sound effect no longer silences part of the song, where the SNES takes two of its eight voices. **No sprite limits**: every figure is drawn whole, where the SNES drops pieces past 32 sprites, or 34 pieces of 8 pixels, a line. **Fill the bottom lines**: the 13 lines the SNES leaves black at the bottom |
+| Video | **Widescreen** (off, 16:9, 16:10, 21:9, or the full screen in whole pixels), scale (fit, whole pixels, stretch, or overscan: the next whole factor up, cutting only lines the game keeps empty), aspect ratio, filter, the **scene adjustments**, **fill the bottom lines**, **smooth motion** (frames between the game's 60, one frame later), **internal resolution** (1x to 4x), VSync. On a computer also full screen, window size and the graphics backend (SDL with its driver, OpenGL 3.3 or Vulkan; applied at the next start) |
 | Speed | **Game speed**, 1x to 4x, one for fights and one for everything else (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
+| Audio & sync | Volume and mute. **Frame-perfect** (default) or **free** sync: in free mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Instant sound uploads** (a mod, on by itself in free mode) sends a new song or a battle's sound set at once |
+| Controls | One controller button and one key for each SNES button and for the game speed; the buttons that open the menu; where A is printed on your controller; the left stick as the d-pad |
+| On screen | The touch controls, and the **button display**: a small SNES pad that lights the buttons the game receives |
+| System | Back to the game, quit, restore all defaults |
+
+Two options are only in `ct_settings.ini`, under `[video]`: `steam_margins=1` (the **Steam margins**, with a
+`ct_wide.dat`) and `display_sync=1` (with VSync on a screen near 60 Hz, one game frame per refresh).
 
 The mods do things the cartridge does not do, on purpose: they are outside the ROM-accuracy rule. Each is off by
 default, and with everything off the game is byte-identical to the vanilla engine. What each mod draws is in
