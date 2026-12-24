@@ -91,6 +91,7 @@
 #include "field_menuloop.h"
 #include "field_worldloop.h"
 #include "field_audioloop.h"
+#include "speed.h"
 #include "field_ram.h"
 #include "battle_ram.h"
 #include "menu_ram.h"
@@ -211,7 +212,17 @@ void fieldAudioFrame(FieldMain* fm, Field* fq) {
         // (CT_AUDIO_PCM) does not depend on how fast the device drains.
         CtAudioSamples(fm->audio, fm->audioBuf, fm->audioSamplesPerFrame);
         g_paceQueueB = (long)q;
-        if (g_dispSyncOn) { hostSyncSound(fm->audioDev, fm->audioBuf, fm->audioSamplesPerFrame, q, fm->frameNo); paceQueued++; }
+        if (g_speedPct == 100) CtSpeedSoundEnd(fm->audioBuf, fm->audioSamplesPerFrame);
+        if (g_speedPct != 100) {                              // (the mod: the samples shortened to real time, speed.h)
+          static int16_t sb[8192 * 2];
+          int m = CtSpeedSound(fm->audioBuf, fm->audioSamplesPerFrame, g_speedPct, hostNowMs(),
+                               fm->audioSamplesPerFrame * 6 - (int)(q / 4), sb, 8192);
+          const CtSettings* st = CtSettingsGet();
+          if (st->mute || st->volume < 100) { int g = st->mute ? 0 : st->volume; for (int i = 0; i < m * 2; i++) sb[i] = (int16_t)(sb[i] * g / 100); }
+          if (m) SDL_QueueAudio(fm->audioDev, sb, (Uint32)m * 4);
+          paceQueued++;
+        }
+        else if (g_dispSyncOn) { hostSyncSound(fm->audioDev, fm->audioBuf, fm->audioSamplesPerFrame, q, fm->frameNo); paceQueued++; }
         else if (q <= (Uint32)fm->audioSamplesPerFrame * 4 * 6) {
           { const CtSettings* st = CtSettingsGet();           // the player's volume (settings.h), on the output only
             if (st->mute || st->volume < 100) {

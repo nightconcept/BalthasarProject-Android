@@ -356,7 +356,7 @@ void fieldWorldFrame(FieldMain* fm, uint8_t* fb, CtPresenter* pr, uint8_t* s7) {
       fieldWideAssemble(g_wide, g_wfb, fb, owWideW, owWideX, owWideX, scr, owMot, &g_frameWin);
       shown = g_wide; shownW = owWideW;
     }
-    if (owMot->valid) CtMotSettle(owMot, g_motPic, shown, scr->motLevel);
+    if (owMot->valid && !g_speedHide) CtMotSettle(owMot, g_motPic, shown, scr->motLevel);
     if (shownW == hostWideW()) g_tallNext = fieldTallWorldRows(fr, shown);   // (R6)
     hostPresentMot(pr, shown, shownW, owMot->valid); }
   if (!fm->selftest && !g_noPace) hostPace();       // the host clock (top of file): frame k due at T0 + k/60 s

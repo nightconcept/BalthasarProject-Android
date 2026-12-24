@@ -17,4 +17,5 @@ int hostTrace(void);
 void hostSyncSound(SDL_AudioDeviceID dev, int16_t* in, int n, Uint32 q, int frameNo);
 double hostNowMs(void);
 void hostPace(void);
+extern int g_speedPct;                         // the game speed this frame runs at (a mod), percent
 #endif

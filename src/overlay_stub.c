@@ -10,3 +10,4 @@ void CtOverlayRender(void) {}
 void CtOverlaySetPad(struct _SDL_GameController* pad) { (void)pad; }
 void CtOverlaySelectTab(int tab) { (void)tab; }
 void CtOverlayDraw(const struct CtTouchDraw* pad, const char* notice) { (void)pad; (void)notice; }
+void CtOverlaySetNote(const char* text) { (void)text; }

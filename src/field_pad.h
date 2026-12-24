@@ -34,6 +34,7 @@ uint16_t fieldPadButtonOf(int button);
 void fieldPadOpen(void);
 int fieldPadEvent(const SDL_Event* e);  // 1 = done with it: a controller came or went, or it is not the player's
 void fieldPadTest(int inOptions);      // CT_VPADS (harness): once per poll, the frame's or the F1 window's
+int  fieldPadTrigger(int right);       // L2 / R2 held
 uint16_t fieldLockInputBits(int scripted, int dx, int dy, int a, int b, int st, int x, int frameNo);
 void fieldPadNmi(uint16_t serial);
 void fieldPadNmiDeaf(uint16_t serial);

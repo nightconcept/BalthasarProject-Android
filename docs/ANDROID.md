@@ -112,6 +112,9 @@ folder, so back up `ct_sram.srm` before you clear it.
   because a controller is connected: a phone's own keys (the emulator's keyboard, some remotes) can show up as a
   controller.
 
+- **Game speed**: the controller's L2 is slower and R2 is faster, 1x to 4x, for where you are (in a fight or outside one).
+  Without triggers, use the options' *Speed* tab.
+
 The on-screen gamepad is a host option like the keyboard layout: it changes nothing in the game. It is on by default
 only on Android. On the desktop it is off (`virtual_pad=0`), and headless runs never read the settings file, so the
 desktop game and the regression suite are unchanged.

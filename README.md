@@ -257,6 +257,8 @@ The keyboard is one SNES pad. A controller works too, mapped by position.
 | X (menu) | A | | Select | Backspace |
 | Y | S | | Run from battle | hold L + R (D + C) |
 
+**L2 / R2** (or the **-** / **=** keys) make the game slower / faster, 1x to 4x (the Speed tab below).
+
 Other keys: **F1** (or the controller's Guide button; on the Switch a click of the right stick, on Android the Back button or
 the on-screen MENU button) opens the options overlay; **F5 / F9** write and read a debug
 snapshot (`ct_debug.*`, used to report bugs: if the game freezes while the music plays on, press F5 at once); **Esc**
@@ -275,6 +277,7 @@ folder in the macOS app and on Android and the Switch (`CT_SETTINGS` sets anothe
 | Audio | Volume, mute |
 | Controls | Two keys and a controller button for each SNES button; the left stick as the d-pad; restore defaults. On Android, the on-screen gamepad, its opacity and its size |
 | SNES limits | **Ignore the SNES's limits** turns on all of these mods at once; each can be set on its own. **No loading waits** (free sync): waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Instant music loading** (always on with no loading waits): a new song or a battle's sound set loads at once. **The music keeps its voices**: a sound effect no longer silences part of the song, where the SNES takes two of its eight voices. **No sprite limits**: every figure is drawn whole, where the SNES drops pieces past 32 sprites, or 34 pieces of 8 pixels, a line. **Fill the bottom lines**: the 13 lines the SNES leaves black at the bottom |
+| Speed | **Game speed**, 1x to 4x, one for fights and one for everything else (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
 
 The mods do things the cartridge does not do, on purpose: they are outside the ROM-accuracy rule. Each is off by
 default, and with everything off the game is byte-identical to the vanilla engine. What each mod draws is in

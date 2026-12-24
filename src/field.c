@@ -118,6 +118,7 @@
 #include "field_menuloop.h"
 #include "field_worldloop.h"
 #include "field_audioloop.h"
+#include "speed.h"
 #include "field_bcompose.h"
 #include "field_tall.h"
 #include "field_frameloop.h"   // (the field_*.c files: field.c split up, docs/ROADMAP.md D8)
@@ -154,6 +155,11 @@ int g_sndPaced = 0;          // a paced real-time host (not --selftest, not CT_N
 // dropped for both at once. disasm/notes/audio_output_pacing.md.
 #define HOST_FRAME_MS (1000.0 / 60.0)   // the frame the SPC's 17088 cycles are defined at (32040*32/60)
 #define HOST_STALL_MS 250.0             // behind by more than this = a stall: drop it instead of fast-forwarding
+// The game speed (a mod: settings.h battleSpeed / fieldSpeed, speed.h): the same frames, due closer together. The picture
+// is presented at most at the screen's rate (hostSpeedSkip), and the sound is shortened to match (field_audioloop.c).
+int g_speedPct = 100;
+int g_speedHide = 0;                    // above 1x: this frame is not presented, so its costly pictures are not drawn
+static double hostFrameMs(void) { return HOST_FRAME_MS * 100.0 / g_speedPct; }
 static double g_hostT0 = -1.0;          // ms (performance counter), the anchor frame k is counted from
 static long   g_hostFrames = 0;         // engine frames paced since the anchor
 // The pacing starts again from the next frame: a pause is not a stall to catch up on (Android's return to the
@@ -256,7 +262,7 @@ static int hostDisplaySync(double now) {
   const int presented = g_swapDone; g_swapDone = 0;
   const double iv = (presented && lastRet >= 0) ? g_swapRetMs - lastRet : -1.0;
   lastRet = presented ? g_swapRetMs : -1.0;
-  const int want = ((g_hostInteractive && CtSettingsGet()->displaySync && (CtSettingsGet()->vsync || hostFakeVsyncHz() > 0)) ||
+  const int want = ((g_hostInteractive && CtSettingsGet()->displaySync && g_speedPct == 100 && (CtSettingsGet()->vsync || hostFakeVsyncHz() > 0)) ||
                     (hostSimHz() > 0 && g_simLock)) && g_swapHz >= 59 && g_swapHz <= 61 && failed < 2;
   const int skipped = mySkip; mySkip = 0;
   const double lo = 1000.0 / 60.75, hi = 1000.0 / 59.25;
@@ -299,7 +305,7 @@ static void hostPaceDo(void) {
     if (hostDisplaySync(now)) { hostPaceLog(at, presented); return; }
     g_hostFrames++;
     hostPaceLog(at, presented); }
-  double due = g_hostT0 + (double)g_hostFrames * HOST_FRAME_MS;
+  double due = g_hostT0 + (double)g_hostFrames * hostFrameMs();
   // CT_HOST_TIMER_MS=<q> (debug): round every sleep up to a multiple of q ms, the coarse timer a minimised window
   // gets on Windows 11 (15.6 ms). The passes after an oversleep must pay it back.
   static int timerQ = -1;
@@ -326,15 +332,26 @@ static void hostPaceDo(void) {
   // A skipped present that did not bring the clock closer: the passes' own work is over the frame (a room that costs more
   // than 16.7 ms on this machine), not a hitch, so skipping cannot catch up -- it would skip every present until the
   // stall above (about 3 pictures a second at 20 ms a pass, issue #66). Drop the debt instead and run at the work's pace.
-  if (g_hostSkipPresent && late >= g_hostSkipLate) {
+  // (Above 1x a frame's work alone may be over its share: presents are given up first, down to about 30 a second.)
+  if (g_hostSkipPresent && late >= g_hostSkipLate && (g_speedPct == 100 || now - g_swapRetMs > 33.0)) {
     if (tr) fprintf(stderr, "host: frame %ld late %.1f ms -- the skip did not catch up, re-anchored\n", g_hostFrames, late);
     g_hostT0 += late; g_hostDroppedMs += late; g_hostReanchors++;
     g_hostSkipPresent = 0;
     return;
   }
-  g_hostSkipPresent = late >= HOST_FRAME_MS;
+  g_hostSkipPresent = late >= hostFrameMs();
   g_hostSkipLate = late;
   if (tr && g_hostSkipPresent) fprintf(stderr, "host: frame %ld late %.1f ms -- next present skipped\n", g_hostFrames, late);
+}
+// Above 1x: is this frame one the screen has no refresh for? Each frame earns the part of a refresh it lasts.
+static int hostSpeedSkip(void) {
+  static double due = 0.0;
+  if (g_speedPct == 100) { due = 0.0; return 0; }
+  due += hostFrameMs() * g_swapHz / 1000.0;
+  if (due > 2.0) due = 2.0;                          // (a screen faster than the frames: one present each)
+  if (g_hostSkipPresent || due < 1.0 - 1e-6) return 1;
+  due -= 1.0;
+  return 0;
 }
 // The sound while the screen's refresh is the clock (the mod above): a frame's 800 samples are made once a refresh, so a
 // screen at 59.94 Hz makes 47952 a second for a device that plays 48000. Each frame's block is stretched or shrunk (linear,
@@ -478,13 +495,15 @@ static const char* hostNoticeText(void) {
   if (now - g_noticeFrom > 10000.0) g_notice[0] = 0;
   return g_notice;
 }
+static double g_speedNoteEnd = 0;       // the speed's note stays up until then (hostNowMs), 0 = none
 static void hostDrawPicture(CtPresenter* pr) {
+  if (g_speedNoteEnd > 0 && hostNowMs() >= g_speedNoteEnd) { g_speedNoteEnd = 0; CtOverlaySetNote(NULL); }
   if (g_hostInteractive) { SDL_Rect d; hostDstRect(pr, &d); CtPresentDraw(pr, &d, CtSettingsGet()->linearFilter);
     CtTouchDraw td; const int pad = g_touchOn && !g_hostInOptions;
     if (pad) {
       int ow = 0, oh = 0; CtPresentOutputSize(pr, &ow, &oh); CtTouchPadSetOutput(ow, oh);
       CtTouchPadBuild(&td); }
-    CtOverlayDraw(pad ? &td : NULL, hostNoticeText()); }
+    if (!g_hostInOptions) CtOverlayDraw(pad ? &td : NULL, hostNoticeText()); }
   else CtPresentDraw(pr, NULL, 0);
 }
 // The window's size for the options: the picture at `windowScale` (4:3 widens it).
@@ -692,7 +711,7 @@ void presentShot(const uint8_t* fb, int w, int h, int frameNo, int loc, const ch
     FILE* pf = fopen(path, "wb");
     if (pf) { if (wr) fwrite(wr + 0x0920, 1, 512, pf); fclose(pf); }
   }
-  printf("shots: f%d loc=%03X %s\n", frameNo, loc, mode);
+  printf("shots: f%d loc=%03X %s%s\n", frameNo, loc, mode, g_speedHide ? " (not shown)" : "");
 }
 
 uint32_t ctFnv32(const uint8_t* p, size_t n) {          // FNV-1a, the suite's usual signature
@@ -1061,7 +1080,7 @@ static int hostRefreshHz(CtPresenter* pr) {
 }
 int hostInterp(CtPresenter* pr) {
   const CtSettings* st = CtSettingsGet();
-  if (!g_hostInteractive || g_noPace || !st->interpolate || getenv("CT_OVERLAY_SHOT")) return 0;
+  if (!g_hostInteractive || g_noPace || !st->interpolate || g_speedPct != 100 || getenv("CT_OVERLAY_SHOT")) return 0;
   return !st->vsync || hostRefreshHz(pr) > 61;
 }
 // CT_UPSHOTS_T=<0..256> (probe): each frame's picture is the one between it and the last at that moment, in a run with no
@@ -1354,6 +1373,7 @@ void hostPresentMot(CtPresenter* pr, const uint8_t* fb, int w, int motion) {
   { CtHdFrame* hd = CtHdGet(); cur->hd = hd && hd->on && !hd->ref && cur->valid ? hd : NULL; if (hd) hd->on = 0; }
   int interp = hostInterp(pr), presents = 0;
   hostSeqFrame(cur, fb, w, interp, frameNo - 1);
+  if (g_speedHide) { hostFrameDone(interp); return; }   // (not a late frame: not counted)
   if (g_hostSkipPresent) { g_hostPresentSkips++; { const int at = hostProbeAt(); hostUploadPictureAt(pr, fb, w, at < 0 ? 256 : at, at >= 0); } hostUpShot(frameNo - 1); hostFrameDone(interp); return; }
   if (getenv("CT_INTERP_TRACE") && atoi(getenv("CT_INTERP_TRACE")) > 1)
     fprintf(stderr, "interp: f%d valid %d t0 %.0f slot+%.1f ms\n", frameNo, cur->valid, g_hostT0,
@@ -1582,6 +1602,29 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
   g_hostT0 = -1.0; g_hostFrames = 0;                 // the pause is not a stall to catch up on
   if (dev) { SDL_ClearQueuedAudio(dev); SDL_PauseAudioDevice(dev, 0); }
   return quit;
+}
+
+// The game speed (a mod), once a pass after the events: L2 / R2 and the keys - / = step the speed of where the player is,
+// a fight or anywhere else; the menus and the motorcycle race run at 1x and leave both alone.
+static int g_speedBakeOwed = 0;         // the map's picture changed on a frame that was not shown
+// CT_SPEED=<percent> (check): that speed in both, in a run with no settings file.
+static void hostSpeedFrame(FieldMain* fm) {
+  static int was[2], env = -1;
+  if (env < 0) { const char* e = getenv("CT_SPEED"); env = e && *e ? CtSpeedClamp(atoi(e)) : 0; }
+  CtSettings* st = CtSettingsGet();
+  int dir = fm->speedReq;
+  for (int i = 0; i < 2; i++) { int on = fieldPadTrigger(i); if (on && !was[i]) dir = i ? 1 : -1; was[i] = on; }
+  const int fixed = fm->menuPhase || (fm->seqOpen > 0 && fm->raceOn);
+  int* own = fm->battlePhase ? &st->battleSpeed : &st->fieldSpeed;
+  if (dir && !fixed && g_hostInteractive) {
+    int to = CtSpeedStep(*own, dir);
+    if (to != *own) { *own = to; CtSettingsSave(); }
+    char note[32]; snprintf(note, sizeof note, to % 100 ? "%s %d.%dx" : "%s %dx", fm->battlePhase ? "Battle" : "Field", to / 100, to % 100 / 10);
+    CtOverlaySetNote(note); g_speedNoteEnd = hostNowMs() + 1500;
+  }
+  int pct = fixed || g_noPace || fm->selftest ? 100 : env ? env : g_hostInteractive ? *own : 100;
+  if (pct != g_speedPct) { g_speedPct = pct; CtHostPaceReanchor(); g_hostSkipPresent = 0; }
+  g_speedHide = hostSpeedSkip();
 }
 
 // (FieldMain, main()'s state: field_main.h)
@@ -2018,6 +2061,7 @@ int main(int argc, char** argv) {
     fm->optionsReq = 0;                              // F1 (or the controller's Guide): the options overlay, this pass
     g_touchOn = g_hostInteractive && CtTouchPadEnabled(g_padUsed);
     CtTouchPadNewFrame(); CtTouchPadTest(fm->frameNo);
+    fm->speedReq = 0;
     if (fm->frameNo == 0 && getenv("CT_NOTICE")) hostNotice(getenv("CT_NOTICE"));   // (harness: a notice of its own)
     fieldPollEvents(fm);   // the window's events (moved out of main() unchanged, D8)
     hostCursorUpdate(fm->pr);
@@ -2040,6 +2084,7 @@ int main(int argc, char** argv) {
         char one[320] = ""; int at = -1;
         if (sscanf(q, "%d:%319[^,]", &at, one) == 2 && at == fm->frameNo) printf("settings: f%d %s%s\n", at, one, CtSettingsSet(one) ? "" : " NOT READ");
         q = strchr(q, ','); if (q) q++; } }
+    hostSpeedFrame(fm);                              // (the game speed, a mod: before the frame's sound)
     // CT_OVERLAY_SHOT=<out.bmp>[@frame][:tab] (probe): at that frame (default 60) draw the overlay over the picture on
     // tab 0..3, save the window as a BMP and leave -- how the overlay is checked headless (SDL_VIDEODRIVER=dummy).
     { const char* os = getenv("CT_OVERLAY_SHOT");
@@ -3171,7 +3216,7 @@ int main(int argc, char** argv) {
     if (fm->f.sd && fm->f.vm) {
       fieldBattleDriftFrame(fm);   // the field page's drift under a fight (moved out of main() unchanged, D8)
     }
-    fm->bgDirty = fm->layerMoved;
+    fm->bgDirty = fm->layerMoved | g_speedBakeOwed;
     // The field's frames only: the battle's page is its own (battle.c draws its fades and flashes from it through its
     // own factors), and the menu and the overworld are other programs.
     // ...the resume after a menu included (C0/2824 runs under the field's own NMI and IRQ: its frames step the animated
@@ -3300,7 +3345,8 @@ int main(int argc, char** argv) {
       fieldPictureFrame(fm);   // the field picture's frame (moved out of main() unchanged, D8)
     }
     if (g_irqMapDirty) { fm->bgDirty = 1; g_irqMapDirty = 0; }       // (a door's block or a lid the IRQ wrote this frame)
-    if (fm->f.sd && fm->bgDirty) fieldMapBake(&fm->f);
+    g_speedBakeOwed = fm->f.sd && fm->bgDirty && g_speedHide;           // (above 1x: baked for the next frame that is shown)
+    if (fm->f.sd && fm->bgDirty && !g_speedHide) fieldMapBake(&fm->f);
     g_bwW = 0;
     fm->fbView = fm->fb;
     if (fm->wideW > CAMW) { fm->fb = g_wfb; fm->camx -= fm->wideX; }
@@ -3870,7 +3916,7 @@ int main(int argc, char** argv) {
             const size_t at = (size_t)y * shownW + (shownW > CAMW ? g_bwXc : 0);
             memset(fm->mot->own + at, CT_MOT_FIXED, CAMW); memset(fm->mot->world + at, 0, CAMW);
           }
-      if (fm->mot->valid) CtMotSettle(fm->mot, g_motPic, shown, g_frameScreen.motLevel);
+      if (fm->mot->valid && !g_speedHide) CtMotSettle(fm->mot, g_motPic, shown, g_frameScreen.motLevel);
       if (fieldTallPresented(fm) && shownW == hostWideW()) {   // (the field's own picture: its extra lines, a mod -- R2; a fight's, R6)
         g_tallNext = fieldTallRows(fm, &g_frameMap, &g_frameWin, shown, shownW);
       } else if (g_seqTallW && g_seqTallW == shownW && (fm->gwN || (fm->seqId >= 0 && fm->seqOpen > 0 && (fm->raceOn || fm->endOn))))

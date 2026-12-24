@@ -79,6 +79,9 @@ typedef struct CtSettings {
   int sync;                     // CT_SYNC_*
   int instantUploads;           // a mod: a song's (or a sound set's) upload to the sound processor costs no frames --
                                 //   the game goes on while it lands (the free sync mode has it too); off = the SNES's
+  // the game speed (a mod, speed.h), in percent: 100 (the default) .. 400; the menus and the race stay at 100
+  int battleSpeed;              // in a fight
+  int fieldSpeed;               // everywhere else
 } CtSettings;
 
 CtSettings* CtSettingsGet(void);                 // the live options (defaults until CtSettingsLoad)
