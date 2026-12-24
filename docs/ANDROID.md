@@ -105,17 +105,17 @@ The app is set up for the AYN Odin 3; any other controller or phone works the sa
 - **Start + Select**, pressed together, or the **Back** button open the Balthasar Menu (`src/menu_ui.cpp`). The same
   buttons, or B, close it. The menu works with the controller and by touch.
 - **The Odin's buttons** drive the game as printed: A confirms, B cancels. If A and B act the wrong way round, change
-  *Controls > Button letters* to *Swapped*: the Odin's own "controller style" setting changes what its buttons report.
+  *Controls > Button layout* to *Nintendo (swapped)*: the Odin's own "controller style" setting changes what its buttons report.
 - **Game speed**: L2 is slower and R2 is faster, 1x to 4x, for where you are (in a fight or outside one).
 - **Every button** can be changed under *Controls*: select a row, press A, then the new button.
-- **Touch controls** (`src/touchpad.c`): off by default; *On screen > Touch controls* switches them on, with their
+- **Touch controls** (`src/touchpad.c`): off by default; *Overlays > Touch controls* switches them on, with their
   opacity and size. The d-pad is bottom left (eight directions; a finger may slide). A/B/X/Y are bottom right, placed as
   on the SNES pad. L and R are in the top corners, with Select under L, Start under R and MENU under Select. They appear
   at a touch and hide when a controller button is used.
-- **Button display**: *On screen > Show while you play* draws a small SNES pad that lights each button the game receives.
+- **Input display**: *Overlays > Input display* draws a small SNES pad that lights each button the game receives.
 
 The settings are saved in `ct_settings.ini` in the data folder. On Android the picture also starts in widescreen at the
-screen's own size, with the scene adjustments and the bottom lines on. A settings file from before the Balthasar Menu
+screen's own size, with *Widescreen scene fixes* and *Remove bottom black bar* on. A settings file from before the Balthasar Menu
 gets these new defaults once; the rest of it is kept. On the desktop all of these start off, and headless runs never
 read the settings file, so the regression suite is unchanged.
 
