@@ -86,6 +86,19 @@ uint16_t fieldPadButtonOf(int button) {      // ...and a controller button event
   for (int b = 0; b < CT_BTN_COUNT; b++) if (st->pad[b] >= 0 && st->pad[b] == button) ob |= PAD_OF_BTN[b];
   return ob;
 }
+// L2 (0) / R2 (1), as a level. The axis rests at 0, or at half its range on Android until it first moves (SDL maps the
+// whole raw axis), so a press is past three quarters. Some Android pads send only the key: SDL's raw buttons 15 / 16.
+int fieldPadTrigger(int right) {
+  static int held[2];
+  right = right != 0;
+  if (!g_pad) return held[right] = 0;
+  int v = SDL_GameControllerGetAxis(g_pad, right ? SDL_CONTROLLER_AXIS_TRIGGERRIGHT : SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+  int on = v > (held[right] ? 20000 : 24500);
+#ifdef __ANDROID__
+  if (SDL_JoystickGetButton(SDL_GameControllerGetJoystick(g_pad), right ? 16 : 15)) on = 1;
+#endif
+  return held[right] = on;
+}
 void fieldPadOpen(void) {                    // the first controller SDL knows, if none is open
   if (g_pad) return;
   for (int i = 0; i < SDL_NumJoysticks(); i++)

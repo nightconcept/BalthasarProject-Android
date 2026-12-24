@@ -10,6 +10,11 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 
 ## [Unreleased]
 
+### Mods
+- Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the F1 overlay's Speed tab). While you
+  play, L2 (or the - key) is slower and R2 (or =) is faster. The sound plays faster at its normal pitch. Menus, shops and
+  the motorcycle race stay at 1x. At 1x, the default, nothing changes.
+
 ## [0.38.0-preview] - 2026-12-24
 
 The game data changes: the setup opens by itself, once, the first time you start this version, and asks for your ROM file.

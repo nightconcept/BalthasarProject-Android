@@ -776,6 +776,14 @@ void fieldSelftestEnd(FieldMain* fm, const CtFrameWindows* fw) {
   fm->running = 0;
 }
 
+// The title machine's picture. On a frame the game speed does not show (a mod) the last one drawn stands for it.
+static void seqTitleDraw(uint8_t* fb) {
+  static uint8_t last[CAMW * CAMH * 3];
+  if (g_speedPct == 100) { CtTitleIntroRender(&titleIntro.pic, fb, CAMW, CAMH); return; }
+  if (!g_speedHide) CtTitleIntroRender(&titleIntro.pic, last, CAMW, CAMH);
+  memcpy(fb, last, sizeof last);
+}
+
 // main()'s frame loop, the block under `if (fm->seqId >= 0 && fm->seqOpen != 0)`: moved out unchanged (D8).
 void fieldSeqFrame(FieldMain* fm, Field* fq, uint8_t* fb) {
   memset(fb, 0, (size_t)CAMW * CAMH * 3);
@@ -797,7 +805,7 @@ void fieldSeqFrame(FieldMain* fm, Field* fq, uint8_t* fb) {
       // before the render, and the render draws the latch.
       seqNmiCount();                                   // C3/090F INC $08, inside the NMI
       CtTitleIntroTick(&titleIntro);
-      CtTitleIntroRender(&titleIntro.pic, fb, CAMW, CAMH);
+      seqTitleDraw(fb);
       hostTitleDrew(&titleIntro.pic);
       { static int bt = -1, lastBri = -1; if (bt < 0) bt = getenv("CT_SEQBRITRACE") ? 1 : 0;   // (CT_SEQBRITRACE, the title's)
         if (bt && titleIntro.bri != lastBri) { lastBri = titleIntro.bri; printf("seqbri: f%d $038D=%02X\n", fm->frameNo, lastBri); } }
@@ -887,7 +895,7 @@ void fieldSeqFrame(FieldMain* fm, Field* fq, uint8_t* fb) {
     else {
       seqNmiCount();                                   // C3/090F INC $08, inside the NMI
       CtTitleIntroTick(&titleIntro);
-      CtTitleIntroRender(&titleIntro.pic, fb, CAMW, CAMH);
+      seqTitleDraw(fb);
       hostTitleDrew(&titleIntro.pic);
       // CT_SEQBRITRACE=1: `seqbri: f<N> $038D=<v>` on every change of the entry's brightness (the INIDISP it writes),
       // the like-for-like counterpart of the oracle's `--monitor 7E038D:1 --diff`.

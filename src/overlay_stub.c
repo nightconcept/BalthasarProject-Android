@@ -9,4 +9,5 @@ int  CtOverlayFrame(void) { return CT_OVL_CLOSE; }
 void CtOverlayRender(void) {}
 void CtOverlaySetPadName(const char* name) { (void)name; }
 void CtOverlaySelectTab(int tab) { (void)tab; }
+void CtOverlaySetNote(const char* text) { (void)text; }
 void CtOverlayTouchDraw(const struct CtTouchDraw* d) { (void)d; }

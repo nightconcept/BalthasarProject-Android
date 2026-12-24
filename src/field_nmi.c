@@ -373,6 +373,8 @@ void fieldPollEvents(FieldMain* fm) {
       if (k == SDLK_AC_BACK && CtOverlayAvailable()) { fm->optionsReq = 1; continue; }   // the Back button: the options
   #endif
       if (k == SDLK_ESCAPE) fm->running = 0;
+      if ((k == SDLK_MINUS || k == SDLK_EQUALS) && !fieldKeyPadOf(fm->e.key.keysym.scancode))
+        fm->speedReq = k == SDLK_MINUS ? -1 : 1;              // the game speed (a mod), unless bound to the pad
       if (k == SDLK_F8) fm->battleEndReq = 1;                 // consumed only while battlePhase (below)
       // The pad buttons this key is bound to (settings.h). The pad word is the level fieldKeyPad reads; a key that went
       // down and up again inside the frame has no level left, and is in the word through this.

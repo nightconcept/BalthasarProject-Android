@@ -19932,6 +19932,38 @@
       ]
     },
     {
+      "name": "game-speed-runs-the-same-frames",
+      "tier": "quick",
+      "argv": [
+        "python",
+        "tools/speed_cmp.py"
+      ],
+      "inputs": [
+        "ct_assets.dat",
+        "tools/speed_cmp.py"
+      ],
+      "expect": [
+        "speed: 100% ran 1.00x, 60 presents a second; work RAM identical; 859 pictures compared, 0 differ",
+        "speed: 150% ran 1.50x, 60 presents a second; work RAM identical; 573 pictures compared, 0 differ",
+        "speed: 200% ran 2.00x, 60 presents a second; work RAM identical; 430 pictures compared, 0 differ",
+        "speed: 300% ran 3.00x, 60 presents a second; work RAM identical; 286 pictures compared, 0 differ",
+        "speed: 400% ran 4.00x, 60 presents a second; work RAM identical; 215 pictures compared, 0 differ"
+      ],
+      "pin": [
+        "^speed: "
+      ],
+      "timeout_s": 900,
+      "note_pass": "the game speed mod runs the game's own frames closer together: the work RAM after the attract's first frames, and every picture shown on the way, are the 1x run's at every speed",
+      "notes": "tools/speed_cmp.py: Belthasar from power-on on a virtual 60 Hz screen (CT_PACE_SIM) at each speed (CT_SPEED).",
+      "mutations": [
+        {
+          "file": "src/field.c",
+          "find": "static double hostFrameMs(void) { return HOST_FRAME_MS * 100.0 / g_speedPct; }",
+          "replace": "static double hostFrameMs(void) { return HOST_FRAME_MS; }"
+        }
+      ]
+    },
+    {
       "name": "host-pace-follows-the-screens-refresh",
       "tier": "quick",
       "argv": [

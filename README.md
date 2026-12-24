@@ -214,6 +214,8 @@ The keyboard is one SNES pad. A controller works too, mapped by position.
 | X (menu) | A | | Select | Backspace |
 | Y | S | | Run from battle | hold L + R (D + C) |
 
+**L2 / R2** (or the **-** / **=** keys) make the game slower / faster, 1x to 4x (the Speed tab below).
+
 Other keys: **F1** (or the controller's Guide button) opens the options overlay; **F5 / F9** write and read a debug
 snapshot (`ct_debug.*`, used to report bugs: if the game freezes while the music plays on, press F5 at once); **Esc**
 quits. If Belthasar crashes, it writes `ct_crash.txt` (and a snapshot, `ct_crash.state`) in its folder: attach the
@@ -231,6 +233,7 @@ another path). Headless runs never read that file, so the test suite always sees
 | Audio | Volume, mute |
 | Controls | Key and controller bindings; the left stick as the d-pad |
 | Sync | **Frame-perfect** (default) or **free**: in free mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Instant sound uploads** (a mod, on by itself in free mode) sends a new song or a battle's sound set at once, without the SNES's wait |
+| Speed | **Game speed**, 1x to 4x, one for fights and one for everything else (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
 
 The mods do things the cartridge does not do, on purpose: they are outside the ROM-accuracy rule. Each is off by
 default, and with everything off the game is byte-identical to the vanilla engine. What each mod draws is in
