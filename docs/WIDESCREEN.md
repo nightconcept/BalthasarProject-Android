@@ -9,14 +9,14 @@ says what each option draws that the SNES does not, and why. The history of each
 | Option (F1, Video) | Setting (`ct_settings.ini`) | What it does |
 |---|---|---|
 | Widescreen 16:9 / 16:10 / 21:9 | `widescreen` | more picture at the sides of the field, the world map, fights and the special sequences |
-| Widescreen: The display's | `widescreen=display` | the picture's size from the screen, whole pixels, no border ([below](#the-displays-picture)) |
-| Past a room's top and bottom | `extra_lines_past_edge` | with "The display's": what the field's extra lines show past a room's top or bottom -- `sides` (the default: what the sides show past an edge) or `black` ([below](#the-displays-picture)) |
+| Widescreen: Fill screen ("The display's" below) | `widescreen=display` | the picture's size from the screen, whole pixels, no border ([below](#the-displays-picture)) |
+| Top and bottom borders | `extra_lines_past_edge` | with "The display's": what the field's extra lines show past a room's top or bottom -- `sides` (the default: what the sides show past an edge) or `black` ([below](#the-displays-picture)) |
 | Steam margins | `steam_margins` | past a room's edge, the strip the Steam release draws there (needs a Steam copy; greyed without one) |
-| Scene adjustments | `scene_adjustments` | art direction for the wide picture, scene by scene ([below](#scene-adjustments); greyed without the widescreen) |
-| Fill the bottom lines (SNES limits tab) | `fill_bottom_lines` | the field's and the fights' lines 211-223, which the SNES blanks, drawn; the dialogue window, the fight's HUD and its message window lowered in proportion |
-| Frames between (60+ fps) | `interpolation` | pictures between two game frames on a faster display |
+| Widescreen scene fixes ("Scene adjustments" below) | `scene_adjustments` | art direction for the wide picture, scene by scene ([below](#scene-adjustments); greyed without the widescreen) |
+| Remove bottom black bar ("Fill the bottom lines" below) | `fill_bottom_lines` | the field's and the fights' lines 211-223, which the SNES blanks, drawn; the dialogue window, the fight's HUD and its message window lowered in proportion |
+| Frame interpolation | `interpolation` | pictures between two game frames on a faster display |
 | Follow the screen's refresh (60 Hz) | `display_sync` | with VSync on a screen within 1.25% of 60 Hz, one game frame for each refresh, the game and its sound at the screen's exact rate ([ROADMAP.md](ROADMAP.md) X14) |
-| Scale: Integer, overscan | `scale=overscan` | the next integer scale up, filling the screen's height; only lines the game keeps empty are cut |
+| Scaling: Integer overscan | `scale=overscan` | the next integer scale up, filling the screen's height; only lines the game keeps empty are cut |
 
 ## The camera: the Steam release's
 

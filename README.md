@@ -273,12 +273,12 @@ folder in the macOS app and on Android and the Switch (`CT_SETTINGS` sets anothe
 
 | Tab | Options |
 |---|---|
-| Video | **Widescreen** (off, 16:9, 16:10, 21:9, or the full screen in whole pixels), scale (fit, whole pixels, stretch, or overscan: the next whole factor up, cutting only lines the game keeps empty), aspect ratio, filter, the **scene adjustments**, **fill the bottom lines**, **smooth motion** (frames between the game's 60, one frame later), **internal resolution** (1x to 4x), VSync. On a computer also full screen, window size and the graphics backend (SDL with its driver, OpenGL 3.3 or Vulkan; applied at the next start) |
-| Speed | **Game speed**, 1x to 4x, one for fights and one for everything else (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
-| Audio & sync | Volume and mute. **Frame-perfect** (default) or **free** sync: in free mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Instant sound uploads** (a mod, on by itself in free mode) sends a new song or a battle's sound set at once |
+| Video | **Widescreen** (off, 16:9, 16:10, 21:9, or fill screen, in whole pixels), scaling (fit, integer, stretch, or integer overscan: the next whole factor up, cutting only lines the game keeps empty), aspect ratio, filter, **widescreen scene fixes**, **remove bottom black bar**, **frame interpolation** (frames between the game's 60, one frame later), **internal resolution** (1x to 4x), VSync. On a computer also fullscreen, window size and the renderer (SDL with its driver, OpenGL 3.3 or Vulkan; applied at the next start) |
+| Speed | **Battle speed** and **field speed** (everything outside battle), 1x to 4x (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
+| Audio & timing | Volume and mute. **SNES timing**: original (default) or fast. In fast mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Fast music loading** (a mod, always on in fast mode) sends a new song or a battle's sound set at once |
 | Controls | One controller button and one key for each SNES button and for the game speed; the buttons that open the menu; where A is printed on your controller; the left stick as the d-pad |
-| On screen | The touch controls, and the **button display**: a small SNES pad that lights the buttons the game receives |
-| System | Back to the game, quit, restore all defaults |
+| Overlays | The touch controls, and the **input display**: a small SNES pad that lights the buttons the game receives |
+| System | Resume game, quit game, reset all settings |
 
 Two options are only in `ct_settings.ini`, under `[video]`: `steam_margins=1` (the **Steam margins**, with a
 `ct_wide.dat`) and `display_sync=1` (with VSync on a screen near 60 Hz, one game frame per refresh).
