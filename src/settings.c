@@ -1,6 +1,7 @@
 // settings.c - see settings.h. A plain INI: `[section]` lines and `key=value` lines; keys and buttons by SDL's own
 // names (SDL_GetScancodeName / SDL_GameControllerGetStringForButton), so the file stays readable and editable by hand.
 #include "settings.h"
+#include "speed.h"
 #include "SDL.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +51,7 @@ void CtSettingsDefaults(CtSettings* s) {
   s->touchOpacity = 45; s->touchScale = 100;
   s->sync = CT_SYNC_FRAME_PERFECT;
   s->instantUploads = 0;
+  s->battleSpeed = s->fieldSpeed = 100;
 }
 
 CtSettings* CtSettingsGet(void) {
@@ -120,6 +122,8 @@ static void setKey(CtSettings* s, const char* sec, const char* key, const char* 
   } else if (!strcmp(sec, "timing")) {
     if (!strcmp(key, "sync")) s->sync = !strcmp(val, "free") ? CT_SYNC_FREE : CT_SYNC_FRAME_PERFECT;
     else if (!strcmp(key, "instant_sound_uploads")) s->instantUploads = iv != 0;
+    else if (!strcmp(key, "battle_speed")) s->battleSpeed = CtSpeedClamp(iv);
+    else if (!strcmp(key, "field_speed")) s->fieldSpeed = CtSpeedClamp(iv);
   }
 }
 
@@ -165,8 +169,8 @@ int CtSettingsSave(void) {
     fprintf(f, "pad_%s=%s\n", BTN_KEY[b], pn ? pn : "");
   }
   fprintf(f, "\n[touch]\nvirtual_pad=%d\nopacity=%d\nsize=%d\n", s->touchPad, s->touchOpacity, s->touchScale);
-  fprintf(f, "\n[timing]\nsync=%s\ninstant_sound_uploads=%d\n", s->sync == CT_SYNC_FREE ? "free" : "frame_perfect",
-          s->instantUploads);
+  fprintf(f, "\n[timing]\nsync=%s\ninstant_sound_uploads=%d\nbattle_speed=%d\nfield_speed=%d\n", s->sync == CT_SYNC_FREE ? "free" : "frame_perfect",
+          s->instantUploads, s->battleSpeed, s->fieldSpeed);
   fclose(f);
   return 1;
 }

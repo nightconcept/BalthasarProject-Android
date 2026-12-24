@@ -136,6 +136,14 @@ static void bindCell(int btn, int slot, const char* label) {
   }
 }
 
+// The game speeds, one button each.
+static void speedRow(const char* id, int* pct) {
+  static const struct { int pct; const char* name; } v[] = { { 100, "1x" }, { 150, "1.5x" }, { 200, "2x" }, { 300, "3x" }, { 400, "4x" } };
+  ImGui::PushID(id);
+  for (int i = 0; i < 5; i++) { if (i) ImGui::SameLine(); ImGui::RadioButton(v[i].name, pct, v[i].pct); }
+  ImGui::PopID();
+}
+
 extern "C" int CtOverlayFrame(void) {
   if (!g_ok) return CT_OVL_CLOSE;
   int ch = 0;
@@ -369,6 +377,21 @@ extern "C" int CtOverlayFrame(void) {
                           "Free sync has it always.");
       ImGui::EndTabItem();
     }
+    if (ImGui::BeginTabItem("Speed", NULL, g_selTab == 4 ? ImGuiTabItemFlags_SetSelected : 0)) {
+      ImGui::TextUnformatted("In battle");
+      speedRow("battle", &s->battleSpeed);
+      ImGui::Spacing();
+      ImGui::TextUnformatted("Outside battle");
+      speedRow("field", &s->fieldSpeed);
+      ImGui::Spacing();
+      ImGui::TextWrapped("While you play: L2 (or -) is slower, R2 (or =) is faster. Each changes the speed for where you are, "
+                         "in battle or outside it.");
+      ImGui::Spacing();
+      ImGui::TextWrapped("Music and sound effects play faster too, at their normal pitch. The play clock also runs faster. "
+                         "Menus, shops and the motorcycle race stay at 1x. Frames between and following the screen's "
+                         "refresh pause above 1x.");
+      ImGui::EndTabItem();
+    }
     ImGui::EndTabBar();
     g_selTab = -1;
   }
@@ -382,8 +405,13 @@ extern "C" int CtOverlayFrame(void) {
 }
 
 // The virtual gamepad: a frame of ImGui of its own (no window, only the foreground draw list), drawn over the picture.
+static char g_note[32];
+extern "C" void CtOverlaySetNote(const char* text) { snprintf(g_note, sizeof g_note, "%s", text ? text : ""); }
+
 extern "C" void CtOverlayTouchDraw(const CtTouchDraw* d) {
-  if (!g_ok || !d || d->n <= 0) return;
+  static const CtTouchDraw none = {};
+  if (!d) d = &none;
+  if (!g_ok || (d->n <= 0 && !g_note[0])) return;
 #ifdef CT_HAVE_VULKAN
   if (g_vk) ImGui_ImplVulkan_NewFrame(); else
 #endif
@@ -432,6 +460,14 @@ extern "C" void CtOverlayTouchDraw(const CtTouchDraw* d) {
     }
     ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, c->label);
     dl->AddText(font, fs, ImVec2(ctr.x - ts.x / 2, ctr.y - ts.y / 2), c->pressed ? textOn : text, c->label);
+  }
+  if (g_note[0]) {                                         // the note: the corner, under the touch pad's R and Start
+    float fs = io.DisplaySize.y * 0.05f, m = fs * 0.4f;
+    if (fs < 14.0f) fs = 14.0f;
+    ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, g_note);
+    ImVec2 p1(io.DisplaySize.x - m, (d->n > 0 ? io.DisplaySize.y * 0.36f : m) + ts.y + m), p0(p1.x - ts.x - 2 * m, p1.y - ts.y - m);
+    dl->AddRectFilled(p0, p1, IM_COL32(20, 20, 24, 200), m);
+    dl->AddText(font, fs, ImVec2(p0.x + m, p0.y + m / 2), IM_COL32(255, 255, 255, 255), g_note);
   }
   ImGui::Render();
   CtOverlayRender();

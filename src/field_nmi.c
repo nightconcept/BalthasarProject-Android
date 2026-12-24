@@ -452,6 +452,8 @@ void fieldPollEvents(FieldMain* fm) {
   #endif
       uint16_t pb = fieldKeyPadOf(fm->e.key.keysym.scancode);  // the pad buttons this key is bound to (settings.h)
       if (k == SDLK_ESCAPE) fm->running = 0;
+      if (!pb && k == SDLK_MINUS) fm->speedReq = -1;          // the game speed (a mod), unless bound to the pad
+      if (!pb && k == SDLK_EQUALS) fm->speedReq = 1;
       if (pb & PAD_A) fm->talkPressed = 1;
       if (pb & PAD_UP) fm->upPressed = 1;
       if (pb & PAD_DOWN) fm->downPressed = 1;

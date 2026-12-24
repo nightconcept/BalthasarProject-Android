@@ -21,6 +21,7 @@ extern uint8_t g_motPic[FIELD_WMAX * CAMH * 3];
 void presentShot(const uint8_t* fb, int w, int h, int frameNo, int loc, const char* mode);
 void hostPresentMot(CtPresenter* pr, const uint8_t* fb, int w, int motion);
 void hostPace(void);
+extern int g_speedHide;                // above 1x: this frame is not presented
 int hostInterp(CtPresenter* pr);
 int hostPicH(void);
 uint8_t* fieldColdInit(CtAudio* audio, const char* why, int frameNo, long* cyc, long* wall);

@@ -32,6 +32,7 @@ uint16_t fieldKeyPad(void);
 uint16_t fieldKeyPadOf(SDL_Scancode sc);
 uint16_t fieldPadButtonOf(int button);
 void fieldPadOpen(void);
+int  fieldPadTrigger(int right);       // L2 / R2 held
 uint16_t fieldLockInputBits(int scripted, int dx, int dy, int a, int b, int st, int x, int frameNo);
 void fieldPadNmi(uint16_t serial);
 

@@ -104,6 +104,7 @@ typedef struct FieldMain {
   int goPhase;
   int goBri;
   int battlePhase;
+  int speedReq;                    // this pass's speed keys: -1 slower, +1 faster (field.c hostSpeedFrame)
   CtBattleHost liveHost;
   int battleReturnHold;
   int battleReturnWait;

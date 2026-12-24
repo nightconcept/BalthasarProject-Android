@@ -31,6 +31,7 @@ void seqNmiCount(void);
 void raceSndDeferredFlush(uint8_t* w);
 CtRaceIo raceIoFor(uint8_t* w);
 void hostTitleDrew(const CtTitleIntro* ti);
+extern int g_speedPct, g_speedHide;    // the game speed (a mod), and: this frame is not presented
 void hostDebugPictures(int n);
 void footPrio(const Coll* c, int wx, int wy, int* topF, int* botF);
 void fieldWaitEC60(uint8_t* w);
