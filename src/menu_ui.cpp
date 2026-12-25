@@ -2,6 +2,8 @@
 // (View). A small or squarish window gets the compact form: one column, one tab's name, the help in a strip.
 #include "menu_ui.h"
 #include "menu_fonts.h"
+#include "artmap.h"
+#include "artpack.h"
 #include "overlay.h"
 #include "padmap.h"
 #include "savestate.h"
@@ -298,7 +300,7 @@ enum {                                                     // the rows' ids; 0..
   R_WIDE = 20, R_SCALE, R_ASPECT, R_FILTER, R_EDGES, R_SCENE, R_BOTTOM, R_MOTION, R_RES, R_VSYNC, R_FULL, R_WINDOW, R_BACKEND, R_DRIVER,
   R_BATTLE, R_FIELD, R_VOLUME, R_MUTE, R_SYNC, R_INSTANT, R_DEVICE, R_OPENER, R_LETTERS, R_STICK, R_RESET,
   R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN,
-  R_XP, R_MONEY, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
+  R_XP, R_MONEY, R_ART, R_EXPORT, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
 };
 struct Row {
   RowType t; int id; const char* label;
@@ -338,6 +340,23 @@ static void drivers(const CtSettings* s) {
   }
 }
 
+// The art packs (artpack.h), as the menu found them when it opened: 0 = none.
+enum { PACKS = 32 };
+static char g_packName[PACKS][CT_ART_NAME], g_packShort[PACKS + 1][24], g_packNote[200], g_packWrote[96];
+static const char* g_packLabel[PACKS + 1]; static int g_pack, g_packN;
+static void packsRead(void) {
+  g_packN = CtArtPackList(g_packName, PACKS, g_packNote, sizeof g_packNote);
+  g_packLabel[0] = "None";
+  for (int i = 0; i < g_packN; i++) {
+    const char* p = g_packName[i];
+    snprintf(g_packShort[i + 1], sizeof g_packShort[0], strlen(p) > 18 ? "%.15s..." : "%s", p); g_packLabel[i + 1] = g_packShort[i + 1]; }
+}
+static void packNow(const CtSettings* s) {
+  if (!g_packLabel[0]) packsRead();
+  g_pack = 0;
+  for (int i = 0; i < g_packN; i++) if (!strcmp(s->artPack, g_packName[i])) g_pack = i + 1;
+}
+
 static void build(void) {
   CtSettings* s = CtSettingsGet();
   g_rows = 0;
@@ -362,8 +381,12 @@ static void build(void) {
       onoff(R_MOTION, "Frame interpolation", &s->interpolate)->off = handheldForm() && s->vsync && screen60();
       choice(SEG, R_RES, "Internal resolution", &s->renderScale, rv, rn, 4);
       onoff(R_VSYNC, "VSync", &s->vsync, CT_OVL_VIDEO);
+      add(HEAD, 0, "Artwork");
+      packNow(s);
+      choice(PICK, R_ART, "Art pack", &g_pack, NULL, g_packLabel, g_packN + 1)->off = !g_packN;
 #if !defined(__ANDROID__) && !defined(__SWITCH__)          // (there the window is the screen, and OpenGL ES the only way)
       if (handheldForm()) break;
+      add(BUTTON, R_EXPORT, "Export party artwork");
       static const int zv[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }; static const char* const zn[8] = { "1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x" };
       static const char* const bn[3] = { "SDL", "OpenGL", "Vulkan" };
       add(HEAD, 0, "Window");
@@ -501,6 +524,7 @@ static void setRow(Row* r, int i) {
   if (r->off || *r->p == v) return;
   *r->p = v; g_ch |= r->flags;
   if (r->id == R_DRIVER) { CtSettings* s = CtSettingsGet(); snprintf(s->renderDriver, sizeof s->renderDriver, "%s", i ? g_drvName[i] : ""); }
+  if (r->id == R_ART) { CtSettings* s = CtSettingsGet(); snprintf(s->artPack, sizeof s->artPack, "%s", i ? g_packName[i - 1] : ""); CtArtPackAgain(); }
 }
 static int optionOf(const Row* r) { for (int i = 0; i < r->n; i++) if (*r->p == (r->vals ? r->vals[i] : i)) return i; return 0; }
 static void slideTo(Row* r, int v) {
@@ -536,6 +560,12 @@ static void press(Row* r) {
       if (r->id == R_BACK) g_ch |= CT_OVL_CLOSE;
       else if (r->id == R_QUIT) { g_mode = M_QUIT; g_choice = 1; }
       else if (r->id == R_RESTORE) { g_mode = M_RESTORE; g_choice = 1; }
+      else if (r->id == R_EXPORT) {
+        int kept = 0; const int k = CtArtExport("packs/original", 0, 6, 0, &kept);
+        if (k < 0) snprintf(g_packWrote, sizeof g_packWrote, "Couldn\xE2\x80\x99t write the pictures.");
+        else snprintf(g_packWrote, sizeof g_packWrote, "Saved %d pictures. %d were already there.", k, kept);
+        packsRead();
+      }
       else if (r->id == R_RESET) {
         CtSettings d; CtSettingsDefaults(&d);
         memcpy(s->keys, d.keys, sizeof s->keys); memcpy(s->pad, d.pad, sizeof s->pad);
@@ -625,7 +655,7 @@ static void tap(const Hit* q) {
 
 void CtMenuOpened(void) {
   g_mode = M_PAGE; g_ch = 0; g_ptr.down = false; g_follow = true;
-  CtStateRefresh();
+  CtStateRefresh(); packsRead(); g_packWrote[0] = 0;
   g_dirHeld = -2;                                          // (a direction held from before the menu does not move it)
   if (!handheldForm()) g_keyboard = true;
 }
@@ -760,6 +790,16 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_BACKEND: return "Sets the graphics API used to draw the game.\n~Applies after a restart.";
     case R_DRIVER: return r->off ? "Sets the graphics driver SDL uses.\n~Requires Renderer set to SDL."
       : "Sets the graphics driver SDL uses. Automatic works for most computers.\n~Applies after a restart.";
+    case R_ART: {
+      static char b[700]; char st[256] = "", sc[256] = "";
+      if (r->off) { snprintf(b, sizeof b, "Replaces characters and scenery with pictures from an art pack.\n~No art packs found. Put one in a folder named packs, next to ct_settings.ini.%s%s", g_packNote[0] ? "\n~" : "", g_packNote); return b; }
+      if (s->artPack[0]) { CtArtPackStatus(st, sizeof st); CtMapArtStatus(sc, sizeof sc); }
+      snprintf(b, sizeof b, "Replaces characters and scenery with pictures from an art pack. Anything the pack doesn\xE2\x80\x99t include keeps the original art.%s%s%s%s", st[0] ? "\n~" : "", st, sc[0] ? "\n~" : "", sc);
+      return b; }
+    case R_EXPORT: {
+      static char b[400];
+      snprintf(b, sizeof b, "Saves the party\xE2\x80\x99s field artwork to packs/original at 4x size, as a starting point for your own art pack. Existing pictures are kept.%s%s", g_packWrote[0] ? "\n-" : "", g_packWrote);
+      return b; }
     case R_BATTLE: return "Sets the game speed in battle. [slow] and [fast] also change it during a battle.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.\n~Separate from the game\xE2\x80\x99s Battle Speed setting.";
     case R_FIELD: return "Sets the game speed outside battle, including cutscenes and the world map. [slow] and [fast] also change it while you play.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
     case R_XP: return "Multiplies the XP you get for winning a battle. Tech Points stay the same.\n~Party members who aren\xE2\x80\x99t in the battle get their usual share of the higher amount.";
