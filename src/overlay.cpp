@@ -107,17 +107,18 @@ static void newFrame(bool cursor) {
   ImGui::NewFrame();
 }
 
+static char g_note[32];
 extern "C" int CtOverlayFrame(void) {
   if (!g_ok) return CT_OVL_CLOSE;
   newFrame(true);
   const char* padName = g_ovPad ? SDL_GameControllerName(g_ovPad) : NULL;
   CtMenuHost h; h.padName = padName ? padName : ""; h.drawnWith = g_backendName; h.picture = CtPresentTexture(g_pr);
   int ch = CtMenuFrame(ImGui::GetForegroundDrawList(), &h);
+  if (g_note[0]) CtMenuNote(ImGui::GetForegroundDrawList(), g_note, false, true);   // ("Saved to slot 1")
   ImGui::Render();
   return ch;
 }
 
-static char g_note[32];
 static uint32_t g_padHeld;
 extern "C" void CtOverlaySetPadHeld(uint32_t buttons) { g_padHeld = buttons; }
 extern "C" void CtOverlaySetNote(const char* text) { snprintf(g_note, sizeof g_note, "%s", text ? text : ""); }
@@ -189,7 +190,7 @@ extern "C" void CtOverlayDraw(const CtTouchDraw* pad, const char* notice) {
   if (p) touchDraw(pad);
   if (t) noticeDraw(notice);
   if (show) CtMenuPadDisplay(dl, g_padHeld);
-  if (g_note[0]) CtMenuNote(dl, g_note, p);
+  if (g_note[0]) CtMenuNote(dl, g_note, p, false);
   ImGui::Render();
   CtOverlayRender();
 }

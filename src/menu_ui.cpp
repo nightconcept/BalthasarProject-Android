@@ -515,7 +515,7 @@ static int g_mode, g_choice;                               // a dialog's selecte
 static int g_capId, g_capCode, g_capOther; static Uint32 g_capEnd; static uint32_t g_capPrev;
 #define CAPTURE_MS 5000
 static int g_slot;                                         // the slot a dialog is about
-static void slotAsk(int what) { CtStateAsk(what, g_slot); g_ch |= CT_OVL_CLOSE; }   // (the host does it once the menu is closed)
+static void slotAsk(int what) { CtStateAsk(what, g_slot); if (what == CT_STATE_LOAD) g_ch |= CT_OVL_CLOSE; }   // (a save leaves the menu open)
 // What can be done with a slot now: load (A), save (X), delete (Y). Each asks first, but a save to an empty slot.
 enum { DO_LOAD, DO_SAVE, DO_DELETE };
 static bool slotCan(int slot, int what) {
@@ -1283,12 +1283,12 @@ void CtMenuPadDisplay(ImDrawList* d, uint32_t held) {
   padPlace(V.W, V.H, k, &x, &y);
   snesPad(x, y, k, held, (float)s->showPadOpacity / 100);
 }
-void CtMenuNote(ImDrawList* d, const char* t, bool touchOn) {   // the corner; lower when something else is there
+void CtMenuNote(ImDrawList* d, const char* t, bool touchOn, bool menu) {   // the corner, lower when something else is there; under the open menu's list
   const ImGuiIO& io = ImGui::GetIO(); const CtSettings* s = CtSettingsGet();
   D = d; viewSet(io.DisplaySize.x, io.DisplaySize.y);
-  const float h = 84, w = textW(BOLD, 42, t) + 122, x = V.W - 28 - w;
+  const float h = 84, w = textW(BOLD, 42, t) + 122, x = menu ? 90 : V.W - 28 - w;
   float y = 28;
-  if (touchOn) y = V.H * .36f; else if (s->showPad && s->showPadPos == CT_SHOW_TOP_RIGHT) y += V.H / 1080 * 216 * (float)s->showPadSize / 100;
+  if (menu) y = V.H - 184; else if (touchOn) y = V.H * .36f; else if (s->showPad && s->showPadPos == CT_SHOW_TOP_RIGHT) y += V.H / 1080 * 216 * (float)s->showPadSize / 100;
   grad(x, y, w, h, HEX(0x291913), BOX2); edge(x, y, w, h, HEX(0x100706), 3); edge(x + 3, y + 3, w - 6, h - 6, FRAME, 3);
   emblem(x + 50, y + h / 2, 29, GOLDHI, HEX(0x1c100d));
   text(BOLD, 42, x + 94, y + h / 2, WHITE, t);

@@ -224,6 +224,24 @@ static void autoSave(FieldMain* fm, int now) {
   if (!ok) hostNote("Couldn't autosave");
 }
 
+// A save or a load the player asked for, and the line that says how it went.
+static void stateDo(FieldMain* fm, int what, int slot) {
+  char note[32];
+  const int ok = what == CT_STATE_SAVE ? stateSave(fm, slot) : stateLoad(fm, slot);
+  printf("state: f%d %s slot %d %s\n", fm->frameNo, what == CT_STATE_SAVE ? "save" : "load", slot + 1, ok ? "ok" : "FAILED");
+  if (slot == CT_STATE_AUTO) snprintf(note, sizeof note, ok ? "Loaded the autosave" : "Couldn't load the autosave");
+  else if (what == CT_STATE_SAVE) snprintf(note, sizeof note, ok ? "Saved to slot %d" : "Couldn't save slot %d", slot + 1);
+  else snprintf(note, sizeof note, ok ? "Loaded slot %d" : "Couldn't load slot %d", slot + 1);
+  hostNote(note);
+}
+
+// The menu stays open over a save; a load waits for it to close (fieldStatesFrame).
+void fieldStatesMenu(FieldMain* fm) {
+  int slot = 0; const int what = CtStateAsked(&slot);
+  if (what == CT_STATE_SAVE && CtStateAllowed(what)) stateDo(fm, what, slot);
+  else if (what == CT_STATE_LOAD) CtStateAsk(what, slot);
+}
+
 void fieldStatesFrame(FieldMain* fm) {
   if (g_loading == 2 && fm->fade != 1) {
     if (!fm->inWorld && fm->f.vm && fm->scene == ((g_part[CT_STATE_RECORD].p[CtMenuSaveSlotBase(0) + 0x05F3] | (g_part[CT_STATE_RECORD].p[CtMenuSaveSlotBase(0) + 0x05F4] << 8)) & 0x1FF)) roomBack(fm);
@@ -240,11 +258,5 @@ void fieldStatesFrame(FieldMain* fm) {
         if (!CtStateAllowed(what)) printf("state: f%d %s refused\n", at, k); }
       q = strchr(q, ','); if (q) q++; } }
   if (!what || !CtStateAllowed(what)) { if (!g_loading) autoSave(fm, autoNow); return; }
-  char note[32];
-  const int ok = what == CT_STATE_SAVE ? stateSave(fm, slot) : stateLoad(fm, slot);
-  printf("state: f%d %s slot %d %s\n", fm->frameNo, what == CT_STATE_SAVE ? "save" : "load", slot + 1, ok ? "ok" : "FAILED");
-  if (slot == CT_STATE_AUTO) snprintf(note, sizeof note, ok ? "Loaded the autosave" : "Couldn't load the autosave");
-  else if (what == CT_STATE_SAVE) snprintf(note, sizeof note, ok ? "Saved to slot %d" : "Couldn't save slot %d", slot + 1);
-  else snprintf(note, sizeof note, ok ? "Loaded slot %d" : "Couldn't load slot %d", slot + 1);
-  hostNote(note);
+  stateDo(fm, what, slot);
 }

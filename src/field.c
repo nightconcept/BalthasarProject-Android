@@ -1575,7 +1575,8 @@ void menuShellPrelude(uint8_t* m, const char* who) {
 
 extern int g_ctLogicalHoldApu;                   // snes/snes.c: the APU through a logical-frame hold
 // The F1 overlay, modal: draws the paused picture and the options until the player closes them; 1 = leave the game.
-static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
+static int fieldOptionsModal(FieldMain* fm) {
+  CtPresenter* pr = fm->pr; const SDL_AudioDeviceID dev = fm->audioDev;
   if (dev) SDL_PauseAudioDevice(dev, 1);
   int open = 1, quit = 0;
   g_hostInOptions = 1; CtTouchPadReset();            // the overlay takes the fingers (no button stays held)
@@ -1601,6 +1602,7 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
     if (ch & CT_OVL_VIDEO) hostApplyVideo(pr);
     if (ch & CT_OVL_CLOSE) open = 0;
     if (ch & CT_OVL_QUIT) { quit = 1; open = 0; }
+    fieldStatesMenu(fm);                             // (a save is made with the menu open)
     hostDrawPicture(pr);
     CtOverlayRender();
     if (CtPadScriptShot(shot, sizeof shot)) CtPresentSaveBMP(pr, shot);
@@ -2093,7 +2095,7 @@ int main(int argc, char** argv) {
 #ifdef __APPLE__
     if (CtMacTakeSettingsRequest() && CtOverlayAvailable()) fm->optionsReq = 1;
 #endif
-    if (fm->optionsReq) { fieldStatesAllow(fm); if (fieldOptionsModal(fm->pr, fm->audioDev)) fm->running = 0; }
+    if (fm->optionsReq) { fieldStatesAllow(fm); if (fieldOptionsModal(fm)) fm->running = 0; }
     fieldStatesFrame(fm);                            // (the menu's save states, a mod)
     // CT_ART_EXPORT_AT=<frame>:<folder> (probe): the options' Export the scenery, as the game runs.
     { static const char* ex; static int asked; if (!asked) { asked = 1; ex = getenv("CT_ART_EXPORT_AT"); }
