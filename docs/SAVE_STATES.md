@@ -3,6 +3,10 @@
 The Balthasar Menu's *Save states* tab: five slots, `ct_state1.sav` to `ct_state5.sav`, beside the battery save
 (`CT_SRAM`). `src/savestate.c` keeps the files, `src/field_states.c` makes a state and puts it back.
 
+In the tab, X (S on a keyboard) saves to the slot, A (Enter) loads it and Y (Del) deletes it; by touch, the same three are
+at the foot of the menu. A load, a delete and a save over a used slot ask first, with Cancel selected. No button saves or
+loads outside the menu.
+
 A state holds:
 
 - **The game's own save record** of the moment (`CtMenuSaveWrite`): what a save point would write, with the place from

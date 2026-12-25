@@ -35,6 +35,7 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 - Save states: five slots in the menu's Save states tab, each with its picture, place and play time. You can save while
   you control your party, in a room or on the world map, and load at any time except in the game's own menus, during a
   scene change and in the $C3 stages. A state from an older version opens at the same place, with the room as you would enter it.
+  In the tab, X saves to the slot, A loads it and Y deletes it. All but a save to an empty slot ask first.
 - Battle rewards: XP and money from won battles at 1x, 1.5x, 2x, 3x or 4x, each its own setting (Gameplay tab). Tech
   Points and items stay the same.
 - Widescreen: a room's fog keeps its brightness past the room's edge.

@@ -144,6 +144,7 @@ static const char* tokenLabel(const char* t, int n) {      // [ok] [back] ... in
   if (!strcmp(b, "ok")) return g_keys ? "Enter" : "A";
   if (!strcmp(b, "back")) return g_keys ? "Esc" : "B";
   if (!strcmp(b, "clear")) return g_keys ? "Del" : "Y";
+  if (!strcmp(b, "save")) return g_keys ? "S" : "X";
   if (!strcmp(b, "slow")) return g_keys ? keyLabel(s->keySlower) : CtPadLabel(s->padSlower);
   if (!strcmp(b, "fast")) return g_keys ? keyLabel(s->keyFaster) : CtPadLabel(s->padFaster);
   return b;
@@ -505,21 +506,21 @@ static const char* bindName(int id) { return id == R_SLOWER ? "Speed down" : id 
 static Uint32 menuNowMs(void) {
   return SDL_GetTicks();
 }
-enum { M_PAGE, M_CAPTURE, M_CONFLICT, M_QUIT, M_RESTORE, M_SLOT, M_DELETE };
+enum { M_PAGE, M_CAPTURE, M_CONFLICT, M_QUIT, M_RESTORE, M_LOAD, M_OVER, M_DELETE };
 static int g_mode, g_choice;                               // a dialog's selected answer
 static int g_capId, g_capCode, g_capOther; static Uint32 g_capEnd; static uint32_t g_capPrev;
 #define CAPTURE_MS 5000
-static int g_slot, g_slotDo[4], g_slotN;                   // the slot a dialog is about, and its answers
-enum { DO_LOAD, DO_SAVE, DO_DELETE, DO_NOTHING };
+static int g_slot;                                         // the slot a dialog is about
 static void slotAsk(int what) { CtStateAsk(what, g_slot); g_ch |= CT_OVL_CLOSE; }   // (the host does it once the menu is closed)
-static void slotOpen(int slot) {
+// What can be done with a slot now: load (A), save (X), delete (Y). Each asks first, but a save to an empty slot.
+enum { DO_LOAD, DO_SAVE, DO_DELETE };
+static bool slotCan(int slot, int what) {
+  return what == DO_SAVE ? CtStateAllowed(CT_STATE_SAVE) != 0 : CtStateSlot(slot) && (what == DO_DELETE || CtStateAllowed(CT_STATE_LOAD)); }
+static void slotDo(int slot, int what) {
+  if (!slotCan(slot, what)) return;
   g_slot = slot;
-  if (!CtStateSlot(slot)) { if (CtStateAllowed(CT_STATE_SAVE)) slotAsk(CT_STATE_SAVE); return; }
-  g_slotN = 0;
-  if (CtStateAllowed(CT_STATE_LOAD)) g_slotDo[g_slotN++] = DO_LOAD;
-  if (CtStateAllowed(CT_STATE_SAVE)) g_slotDo[g_slotN++] = DO_SAVE;
-  g_slotDo[g_slotN++] = DO_DELETE; g_slotDo[g_slotN++] = DO_NOTHING;
-  g_mode = M_SLOT; g_choice = g_slotN > 2 ? 0 : 1;
+  if (what == DO_SAVE && !CtStateSlot(slot)) { slotAsk(CT_STATE_SAVE); return; }
+  g_mode = what == DO_LOAD ? M_LOAD : what == DO_SAVE ? M_OVER : M_DELETE; g_choice = 1;
 }
 
 static void setRow(Row* r, int i) {
@@ -557,7 +558,7 @@ static void press(Row* r) {
   CtSettings* s = CtSettingsGet();
   switch (r->t) {
     case SEG: case PICK: step(r, 1, true); break;
-    case SLOT: slotOpen(r->id - R_SLOT); break;
+    case SLOT: slotDo(r->id - R_SLOT, DO_LOAD); break;
     case BIND: g_mode = M_CAPTURE; g_capId = r->id; g_capEnd = menuNowMs() + CAPTURE_MS; g_capPrev = CtPadLive(); break;
     case BUTTON:
       if (r->id == R_BACK) g_ch |= CT_OVL_CLOSE;
@@ -579,24 +580,20 @@ static void press(Row* r) {
     default: break;
   }
 }
-static int answers(void) { return g_mode == M_PAGE || g_mode == M_CAPTURE ? 0 : g_mode == M_SLOT ? g_slotN : 2; }
+static int answers(void) { return g_mode == M_PAGE || g_mode == M_CAPTURE ? 0 : 2; }
 static void answer(int k) {
   const int m = g_mode;
   g_mode = M_PAGE;
-  if (m == M_SLOT) {
-    if (g_slotDo[k] == DO_LOAD) slotAsk(CT_STATE_LOAD);
-    else if (g_slotDo[k] == DO_SAVE) slotAsk(CT_STATE_SAVE);
-    else if (g_slotDo[k] == DO_DELETE) { g_mode = M_DELETE; g_choice = 1; }
-    return;
-  }
   if (k != 0) return;                                      // the second answer always changes nothing
   if (m == M_CONFLICT) bindSwap();
   else if (m == M_QUIT) g_ch |= CT_OVL_QUIT;
+  else if (m == M_LOAD) slotAsk(CT_STATE_LOAD);
+  else if (m == M_OVER) slotAsk(CT_STATE_SAVE);
   else if (m == M_DELETE) CtStateDelete(g_slot);
   else if (m == M_RESTORE) { CtSettingsDefaults(CtSettingsGet()); g_ch |= CT_OVL_VIDEO; }
 }
 
-enum { A_UP, A_DOWN, A_LEFT, A_RIGHT, A_OK, A_BACK, A_CLEAR, A_PREV, A_NEXT };
+enum { A_UP, A_DOWN, A_LEFT, A_RIGHT, A_OK, A_BACK, A_CLEAR, A_SAVE, A_PREV, A_NEXT };
 static void toTab(int t) { g_tab = (t + TABS) % TABS; g_follow = true; build(); }
 static void act(int a) {
   if (g_mode == M_CAPTURE) { if (a == A_BACK) g_mode = M_PAGE; return; }
@@ -617,7 +614,8 @@ static void act(int a) {
     case A_LEFT: step(r, -1, false); break;
     case A_RIGHT: step(r, 1, false); break;
     case A_OK: press(r); break;
-    case A_CLEAR: if (r->t == BIND) bindClear(r->id, g_dev); break;
+    case A_CLEAR: if (r->t == BIND) bindClear(r->id, g_dev); else if (r->t == SLOT) slotDo(r->id - R_SLOT, DO_DELETE); break;
+    case A_SAVE: if (r->t == SLOT) slotDo(r->id - R_SLOT, DO_SAVE); break;
     case A_PREV: toTab(g_tab - 1); break;
     case A_NEXT: toTab(g_tab + 1); break;
     default: g_ch |= CT_OVL_CLOSE; break;
@@ -625,7 +623,7 @@ static void act(int a) {
 }
 
 // ---- input ----
-enum HitKind { H_TAB, H_TABSTEP, H_ROW, H_OPTION, H_STEP, H_SLIDER, H_PRESS, H_ANSWER, H_CANCEL, H_CLOSE };
+enum HitKind { H_TAB, H_TABSTEP, H_ROW, H_OPTION, H_STEP, H_SLIDER, H_PRESS, H_ANSWER, H_CANCEL, H_CLOSE, H_SLOTDO };
 struct Hit { float x, y, w, h; HitKind k; int id, a; };
 static Hit g_hit[96]; static int g_hits;
 static void hit(float x, float y, float w, float h, HitKind k, int id = 0, int a = 0) {
@@ -647,6 +645,7 @@ static void tap(const Hit* q) {
   if (q->k == H_ANSWER) { answer(q->a); return; }
   if (q->k == H_CANCEL) { g_mode = M_PAGE; return; }
   if (q->k == H_CLOSE) { g_ch |= CT_OVL_CLOSE; return; }
+  if (q->k == H_SLOTDO) { slotDo(q->id - R_SLOT, q->a); return; }
   if (q->k == H_TAB) { toTab(q->a); return; }
   if (q->k == H_TABSTEP) { toTab(g_tab + q->a); return; }
   Row* r = rowOf(q->id); if (!r) return;
@@ -681,7 +680,8 @@ int CtMenuEvent(const SDL_Event* e) {
         case SDL_SCANCODE_LEFT: act(A_LEFT); break;
         case SDL_SCANCODE_RIGHT: act(A_RIGHT); break;
         case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: case SDL_SCANCODE_SPACE: if (!e->key.repeat) act(A_OK); break;
-        case SDL_SCANCODE_BACKSPACE: case SDL_SCANCODE_DELETE: act(A_CLEAR); break;
+        case SDL_SCANCODE_BACKSPACE: case SDL_SCANCODE_DELETE: if (!e->key.repeat) act(A_CLEAR); break;
+        case SDL_SCANCODE_S: if (!e->key.repeat) act(A_SAVE); break;
         case SDL_SCANCODE_TAB: act(e->key.keysym.mod & KMOD_SHIFT ? A_PREV : A_NEXT); break;
         case SDL_SCANCODE_PAGEUP: act(A_PREV); break;
         case SDL_SCANCODE_PAGEDOWN: act(A_NEXT); break;
@@ -701,6 +701,7 @@ int CtMenuEvent(const SDL_Event* e) {
       if (c == CtPadLettered('A')) act(A_OK);
       else if (c == CtPadLettered('B')) act(A_BACK);
       else if (c == CtPadLettered('Y')) act(A_CLEAR);
+      else if (c == CtPadLettered('X')) act(A_SAVE);
       else if (c == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) act(A_PREV);
       else if (c == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) act(A_NEXT);
       return 1; }
@@ -851,7 +852,7 @@ static const char* helpOf(const Row* r, const char** title) {
   const bool save = CtStateAllowed(CT_STATE_SAVE), load = CtStateAllowed(CT_STATE_LOAD);
   static const char* const when = "~You can save while you control your party, but not in battle, in game menus or during scenes.";
   const CtStateInfo* i = CtStateSlot(r->id - R_SLOT);
-  if (!i) return save ? "Empty. Press [ok] or tap the row to save your exact place here.\n~Save states are separate from the game\xE2\x80\x99s own save files." : (snprintf(b, sizeof b, "Empty.\n%s", when), b);
+  if (!i) return save ? "Empty. Press [save] to save your exact place here.\n~Save states are separate from the game\xE2\x80\x99s own save files." : (snprintf(b, sizeof b, "Empty.\n%s", when), b);
   snprintf(b, sizeof b, "%s\n-%s\n-Level %d, %d:%02d played, %u G\n%s", i->chapter, i->era, i->level, i->hours, i->minutes, (unsigned)i->gold,
            save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
   return b;
@@ -1073,7 +1074,7 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
 }
 
 static void dialog(void) {
-  char title[96], textB[160], l[4][48], rt[4][64];
+  char title[96], textB[320], when[48], l[4][48], rt[4][64];
   for (int i = 0; i < 4; i++) l[i][0] = rt[i][0] = 0;
   const int n = answers();
   if (g_mode == M_CONFLICT) {
@@ -1090,11 +1091,12 @@ static void dialog(void) {
   } else if (g_mode == M_QUIT) {
     snprintf(title, sizeof title, "Quit game?"); snprintf(textB, sizeof textB, "Progress since your last save will be lost.");
     snprintf(l[0], sizeof l[0], "Quit"); snprintf(l[1], sizeof l[1], "Cancel");
-  } else if (g_mode == M_SLOT) {
-    static const char* const doing[4] = { "Load", "Save over", "Delete", "Cancel" };
-    snprintf(title, sizeof title, "Slot %d", g_slot + 1);
-    snprintf(textB, sizeof textB, CtStateAllowed(CT_STATE_LOAD) ? "Loading returns to this point. Progress since your last save will be lost." : "You can\xE2\x80\x99t load right now.");
-    for (int i = 0; i < n; i++) snprintf(l[i], sizeof l[i], "%s", doing[g_slotDo[i]]);
+  } else if ((g_mode == M_LOAD || g_mode == M_OVER) && CtStateSlot(g_slot)) {
+    const CtStateInfo* s = CtStateSlot(g_slot); const bool load = g_mode == M_LOAD;
+    slotTime(s, when, sizeof when);
+    snprintf(title, sizeof title, load ? "Load slot %d?" : "Save over slot %d?", g_slot + 1);
+    snprintf(textB, sizeof textB, load ? "%s, saved %s. Progress since your last save will be lost." : "%s, saved %s, will be replaced.", s->chapter, when);
+    snprintf(l[0], sizeof l[0], load ? "Load" : "Save over"); snprintf(l[1], sizeof l[1], "Cancel");
   } else if (g_mode == M_DELETE) {
     snprintf(title, sizeof title, "Delete slot %d?", g_slot + 1); snprintf(textB, sizeof textB, "This save state can\xE2\x80\x99t be recovered.");
     snprintf(l[0], sizeof l[0], "Delete"); snprintf(l[1], sizeof l[1], "Cancel");
@@ -1132,22 +1134,23 @@ static void dialog(void) {
 }
 
 static float prompts(const Row* r) {                       // right to left along the bottom; returns the strip's height
-  struct Pr { const char* t; const char* g[2]; int pad; } p[5]; int n = 0;
+  struct Pr { const char* t; const char* g[2]; int pad; int slot; } p[7]; int n = 0;   // slot: what it does to the slot, + 1
   const char* ok = g_keys ? "Enter" : "A", * back = g_keys ? "Esc" : "B";
-  auto put = [&](const char* t, const char* a, const char* b, int pad) { Pr q = { t, { a, b }, pad }; p[n++] = q; };
+  auto put = [&](const char* t, const char* a, const char* b, int pad) { Pr q = { t, { a, b }, pad, 0 }; p[n++] = q; };
+  auto putSlot = [&](const char* t, const char* a, int what) { if (slotCan(r->id - R_SLOT, what)) { put(t, a, NULL, 0); p[n - 1].slot = what + 1; } };
   if (g_mode == M_CAPTURE) put(g_dev ? "Esc cancels" : "Tap Cancel or wait 5 seconds to cancel", NULL, NULL, 0);
   else if (answers()) { put("Navigate", NULL, NULL, 1); put("Select", ok, NULL, 0); put("Cancel", back, NULL, 0); }
   else {
     put("Navigate", NULL, NULL, 1);
     if (r->t == BIND) { put("Rebind", ok, NULL, 0); put("Clear", g_keys ? "Del" : "Y", NULL, 0); }
     else if (r->t == BUTTON) put("Select", ok, NULL, 0);
-    else if (r->t == SLOT) { if (CtStateSlot(r->id - R_SLOT)) put("Select", ok, NULL, 0); else if (CtStateAllowed(CT_STATE_SAVE)) put("Save", ok, NULL, 0); }
+    else if (r->t == SLOT) { putSlot("Save", g_keys ? "S" : "X", DO_SAVE); putSlot("Load", ok, DO_LOAD); putSlot("Delete", g_keys ? "Del" : "Y", DO_DELETE); }
     else if (!r->off) put("Change", NULL, NULL, 2);
     if (!V.compact) { if (g_keys) put("Tabs", "Tab", NULL, 0); else put("Tabs", "L1", "R1", 0); }
     put("Close", back, NULL, 0);
   }
   const float S = V.compact ? 26.f : 32.f, H = V.compact ? 66.f : 88.f, gh = V.compact ? 42.f : 50.f, gap = V.compact ? 24.f : 40.f;
-  float w = 0, wd[5];
+  float w = 0, wd[7];
   for (int i = 0; i < n; i++) {
     wd[i] = textW(BODY, S, p[i].t);
     if (p[i].pad) wd[i] += 63;
@@ -1159,6 +1162,7 @@ static float prompts(const Row* r) {                       // right to left alon
   float x = V.W - w - (V.compact ? 24 : 36);
   for (int i = 0; i < n; i++) {
     if (!answers() && g_mode == M_PAGE && !strcmp(p[i].t, "Close")) hit(x - 12, y, wd[i] + 48, H, H_CLOSE);
+    if (p[i].slot && g_mode == M_PAGE) hit(x - 12, y, wd[i] + 24, H, H_SLOTDO, r->id, p[i].slot - 1);
     text(BODY, S, x, mid, INK, p[i].t);
     float gx = x + textW(BODY, S, p[i].t) + 13;
     if (p[i].pad) dpadGlyph(gx + 25, mid, p[i].pad == 1);
