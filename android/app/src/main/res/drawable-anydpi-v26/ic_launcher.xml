@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8 and later: the launcher cuts the shape (a circle on most), the navy fills it to the edge. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_back" />
+    <foreground android:drawable="@drawable/ic_launcher_clock" />
+    <monochrome android:drawable="@drawable/ic_launcher_clock" />
+</adaptive-icon>
