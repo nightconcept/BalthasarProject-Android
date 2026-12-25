@@ -133,6 +133,8 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   you control your party, in a room or on the world map, and load at any time except in the game's own menus, during a
   scene change and in the $C3 stages. A state from an older version opens at the same place, with the room as you would enter it.
   In the tab, X saves to the slot, A loads it and Y deletes it. All but a save to an empty slot ask first.
+- Autosave: its own slot above the five, which only the game saves to, every 10 minutes while you control your party.
+  Save automatically, in the Save states tab, sets it to 5, 10, 15 or 30 minutes, or Off. It never touches your slots.
 - Battle rewards: XP and money from won battles at 1x, 1.5x, 2x, 3x or 4x, each its own setting (Gameplay tab). Tech
   Points and items stay the same.
 - Widescreen: a room's fog keeps its brightness past the room's edge.

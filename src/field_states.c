@@ -67,6 +67,7 @@
 #include "world_ram.h"
 #include "battle_ram.h"
 #include "savestate.h"
+#include "settings.h"
 #include "field_states.h"
 
 enum { WRAM_BYTES = 0x20000, FS_POLL_SHUT = 0x0110 };   // ($0110: not 0 = C0/192F takes no X press)
@@ -210,24 +211,40 @@ static void roomBack(FieldMain* fm) {
   printf("state: f%d the room %s at (%.0f,%.0f)\n", fm->frameNo, r ? "is back" : "is another version's: entered from the record", fm->px, fm->py);
 }
 
+// The autosave: every autoSave minutes, at the first frame a save is possible. Quiet, but for a write that failed.
+static void autoSave(FieldMain* fm, int now) {
+  static Uint32 since; static int minutes = -1;
+  const int m = CtSettingsGet()->autoSave;
+  if (m != minutes) { minutes = m; since = SDL_GetTicks(); }
+  if (!now && (m <= 0 || SDL_GetTicks() - since < (Uint32)m * 60000u)) return;
+  if (!maySave(fm)) return;
+  since = SDL_GetTicks();
+  const int ok = stateSave(fm, CT_STATE_AUTO);
+  printf("state: f%d autosave %s\n", fm->frameNo, ok ? "ok" : "FAILED");
+  if (!ok) hostNote("Couldn't autosave");
+}
+
 void fieldStatesFrame(FieldMain* fm) {
   if (g_loading == 2 && fm->fade != 1) {
     if (!fm->inWorld && fm->f.vm && fm->scene == ((g_part[CT_STATE_RECORD].p[CtMenuSaveSlotBase(0) + 0x05F3] | (g_part[CT_STATE_RECORD].p[CtMenuSaveSlotBase(0) + 0x05F4] << 8)) & 0x1FF)) roomBack(fm);
     g_loading = 0; partsFree();
   }
   int slot = 0, what = CtStateAsked(&slot);
-  { static const char* e; static int read;                 // CT_STATE_KEYS="save1@300,load1@500" (check): on those frames
+  int autoNow = 0;
+  { static const char* e; static int read;                 // CT_STATE_KEYS="save1@300,load1@500,auto0@700" (check): on those frames
     if (!read) { read = 1; e = getenv("CT_STATE_KEYS"); }
     for (const char* q = e; q && *q; ) {
       char k[8] = ""; int s = 0, at = -1;
-      if (sscanf(q, "%4[a-z]%d@%d", k, &s, &at) == 3 && at == fm->frameNo) { fieldStatesAllow(fm); slot = s - 1; what = *k == 's' ? CT_STATE_SAVE : CT_STATE_LOAD;
+      if (sscanf(q, "%4[a-z]%d@%d", k, &s, &at) == 3 && at == fm->frameNo && *k == 'a') autoNow = 1;
+      else if (at == fm->frameNo) { fieldStatesAllow(fm); slot = s - 1; what = *k == 's' ? CT_STATE_SAVE : CT_STATE_LOAD;
         if (!CtStateAllowed(what)) printf("state: f%d %s refused\n", at, k); }
       q = strchr(q, ','); if (q) q++; } }
-  if (!what || !CtStateAllowed(what)) return;
+  if (!what || !CtStateAllowed(what)) { if (!g_loading) autoSave(fm, autoNow); return; }
   char note[32];
   const int ok = what == CT_STATE_SAVE ? stateSave(fm, slot) : stateLoad(fm, slot);
   printf("state: f%d %s slot %d %s\n", fm->frameNo, what == CT_STATE_SAVE ? "save" : "load", slot + 1, ok ? "ok" : "FAILED");
-  if (what == CT_STATE_SAVE) snprintf(note, sizeof note, ok ? "Saved to slot %d" : "Couldn't save slot %d", slot + 1);
+  if (slot == CT_STATE_AUTO) snprintf(note, sizeof note, ok ? "Loaded the autosave" : "Couldn't load the autosave");
+  else if (what == CT_STATE_SAVE) snprintf(note, sizeof note, ok ? "Saved to slot %d" : "Couldn't save slot %d", slot + 1);
   else snprintf(note, sizeof note, ok ? "Loaded slot %d" : "Couldn't load slot %d", slot + 1);
   hostNote(note);
 }
