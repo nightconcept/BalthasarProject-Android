@@ -58,7 +58,16 @@ typedef struct CtSceneLayers {
   int still, viewX;                        // (host, widescreen) the still backdrop's layers and the 256 view's picture column
   int cut, cutL, cutR;                     // (host, widescreen) `beyond` ends on the left (cut bit 0) left of map column
                                            //   cutL, on the right (bit 1) from cutR on: field.c fieldSteamCovers past the margins
+  uint8_t end[3];                          // (host, widescreen) the room's filler at its edge: field_wide.c fieldBeyondEnd
 } CtSceneLayers;
+// Past the room's edge a layer scrolling on its own goes on without the room's map (field_wide.c fieldBeyondPixel). Where
+// such layers are all the main screen has and the map comes through them by half the sum (0D7's fog: TM BG3, TS BG1 + BG2),
+// the room's filler takes the map's half there: the layer alone would stand twice as bright beside the room. `det` is the
+// layers drawn there, `bit` the one the pixel `c` is of.
+static inline void CtSceneBeyondMix(const CtSceneLayers* L, int det, int bit, uint8_t* c) {
+  if (!L->half || L->subOp || !(L->blendEn & bit) || (L->mainT & 7 & ~det) || !(L->subT & 7 & ~det)) return;
+  for (int ch = 0; ch < 3; ch++) { int v = ((c[ch] >> 3) + (L->end[ch] >> 3)) >> 1; c[ch] = (uint8_t)((v << 3) | (v >> 2)); }
+}
 int CtFieldSceneLayers(void* h, CtSceneLayers* out);   // 1 = filled (built on demand, what changed of them again after each bake)
 void CtFieldSceneLayerWhole(void* h, int i, uint8_t* rgb, uint8_t* cov);   // (a check's: picture i drawn apart, all of it)
 void CtFieldSceneStir(void* h, int kind, unsigned n);

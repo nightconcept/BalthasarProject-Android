@@ -827,6 +827,7 @@ uint8_t g_wide[FIELD_WMAX * CAMH * 3];    // the frame shown: the wide picture's
 // whose sides go round the battle's own 256 view (its combatants, HUD and popups stay the view's). 0 = not this frame.
 uint8_t g_bwFb[FIELD_WMAX * CAMH * 3], g_bwPre[FIELD_WMAX * CAMH * 3];   // (Pre: before the brightness)
 int g_bwW, g_bwX, g_bwXc;                  // (X: where the battle's 256 view stands in it; Xc: the middle)
+int g_bwOff[4];                             // (...and the BG2 / BG3 scroll its sides were drawn at: x, y, x, y)
 uint8_t g_bWorld[CAMW * CAMH * 3];         // the battle's view before its screen-fixed boxes (the results, the HUD)
 uint8_t g_bBoxRow[CAMH];                   // (the view's rows those boxes drew, whole: 256 columns each)
 uint8_t g_bMotCanvas[CAMW * CAMH * 3];     // the battle's frames between: the arena before the combatants
