@@ -282,7 +282,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
   CtBattleFxObjPrio(NULL);
   { const int cvW = map->covW, cvH = map->covH; const uint8_t* cvs = map->cov;
     if (cvs && !fm->defeatHold) {
-      for (int y = 0; y < CAMH; y++) {                         // (the row's battle scroll, as the arena is drawn below)
+      if (!g_speedLean) for (int y = 0; y < CAMH; y++) {       // (the row's battle scroll, as the arena is drawn below)
         const int ry = y + fm->bRaise < CAMH ? y + fm->bRaise : CAMH - 1;
         for (int x = 0; x < CAMW; x++) {
           int sx = fm->camx + x + arenaD[ry * 4], sy = bcamy + y + arenaD[ry * 4 + 1];
@@ -324,7 +324,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
         g_bwBand[y] = (uint8_t)(src != y);
       }
       rowD = bwD; rowStep = 2;
-      for (int y = 0; y < CAMH; y++)
+      if (!g_speedLean) for (int y = 0; y < CAMH; y++)
         for (int x = 0; x < bwW; x++) {
           int ux = fm->camx - bx0 + x, sy = fm->camy + y; size_t i = (size_t)y * bwW + x;
           int ax = ux + bwD[y * 2], ay = sy + bwD[y * 2 + 1];   // (the map moves under the room's edge with the shake)
@@ -478,7 +478,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
                                wide, wideW, wideX, g_bwW && g_bwX != g_bwXc, g_bwBand };
     battleHdFrame(fm->hd, &bPieces, nCmbPieces, bFo, &fm->assets, &ar);
   }
-  CtFramePiecesDraw(&bPieces, bFo, 0, nCmbPieces, fb);
+  CtFramePiecesDraw(&bPieces, bFo, 0, g_speedLean ? 0 : nCmbPieces, fb);
   g_bFieldOam = NULL;
   g_bNoPopups = 0;
   if (bMot) { g_mot = NULL; g_motOwn = CT_MOT_FIXED; fm->mot->valid = 1; }
@@ -486,7 +486,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
   // The arena over its sprites (battleArenaLevels, above): every combatant's pixel is under it alike, PC or enemy, so it cannot
   // order them against each other; the Y sort does that.
   int prioKept = 0, prioCovered = 0;               // CT_BATTLE_PRIOTRACE: cell pixels over a priority tile
-  for (int i = 0; i < CAMW * CAMH; i++) {
+  if (!g_speedLean) for (int i = 0; i < CAMW * CAMH; i++) {
     const int p = objPrio[i] == 0xFF ? 2 : objPrio[i];   // (0xFF: a pixel with no priority kept, or no sprite)
     if (bLevel[i] == 3 && objPrio[i] != 0xFF) { if (p == 3) prioKept++; else prioCovered++; }
     // (the sprite under it is its sub pixel, mixed -- with OBJ on BOTH screens: the tile is the main screen's and
@@ -509,7 +509,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
   //  port's BG3 pass took the hand's pixels for an OBJ 0 sprite and added BG3 to them (45 px).)
   g_mot = bMot ? fm->mot : NULL;                  // (for the frames between their pieces have no owner: the screen's)
   g_bObjPrioMask = objPrio;
-  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, bPieces.n, fb);   // the cloud, the bracket, the hand (recorded above)
+  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, g_speedLean ? nCmbPieces : bPieces.n, fb);   // the cloud, the bracket, the hand (recorded above)
   g_mot = NULL;
   g_bObjPrioMask = NULL;
   g_bCellMode = 0; g_bCellKeep = NULL;

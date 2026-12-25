@@ -167,8 +167,9 @@ typedef struct CtFrameMap {
 
 // The canvas pixel (an index into rgb and the planes) at canvas (x, y), wrapped; and the one under picture pixel (x, y).
 static inline size_t ctFrameMapWrap(const CtFrameMap* m, int x, int y) {
-  x %= m->W; if (x < 0) x += m->W;
-  y %= m->H; if (y < 0) y += m->H;
+  // (once per pixel of every pass: nearly all lie on the canvas, so the divisions are left to those that do not)
+  if ((unsigned)x >= (unsigned)m->W) { x %= m->W; if (x < 0) x += m->W; }
+  if ((unsigned)y >= (unsigned)m->H) { y %= m->H; if (y < 0) y += m->H; }
   return (size_t)y * (size_t)m->W + (size_t)x;
 }
 static inline size_t ctFrameMapAt(const CtFrameMap* m, int x, int y) {

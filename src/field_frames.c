@@ -264,7 +264,7 @@ void fieldFrameMapFill(CtFrameMap* m, const FieldMain* fm) {
     for (int k = 0; k < 4; k++) m->lineD[y][k] = arenaD[y * 4 + k];
     m->lineRow[y] = arenaRow[y];
   }
-  if (sd) fieldMapNeed(m, fm);
+  if (sd && !g_speedLean) fieldMapNeed(m, fm);   // (above 1x, a frame nobody sees: nothing of the canvas is read)
 }
 
 // The layers of the frame's map, for the passes that work a pixel out from them (map_layers.h); NULL when there is no
@@ -727,7 +727,7 @@ void fieldBattleHudFrame(FieldMain* fm) {
     uint8_t* bpre = getenv("CT_BATTLESHOT_FIELD") ? (uint8_t*)malloc((size_t)CAMW * CAMH * 3) : NULL;
     if (bpre) memcpy(bpre, fm->fb, (size_t)CAMW * CAMH * 3);
     int fdy = fillBoxBegin(fm->fb, CT_BHUD_Y0 + (battleWindowsBottom(bs2) ? 0 : (CT_BHUD_Y0_TOP - CT_BHUD_Y0)), CT_BHUD_H);
-    CtBattleHudRender(fm->fb, bs2, g_bStripOn ? g_bStripShown : CtBattleStripVram(&fm->liveHost));   // (the image the NMI uploaded)
+    if (!g_speedLean) CtBattleHudRender(fm->fb, bs2, g_bStripOn ? g_bStripShown : CtBattleStripVram(&fm->liveHost));   // (the image the NMI uploaded)
     fillBoxEnd(fm->fb, fdy);
     if (bpre) {
       int bt = -1, bb2 = -1;
