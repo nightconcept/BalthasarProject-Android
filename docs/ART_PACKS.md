@@ -9,7 +9,7 @@ nothing of it runs, and the game itself does not change with one. Today a pack c
 
 1. Put the pack's folder in a folder named `packs`, next to your `ct_settings.ini` (on Windows and Linux the game's data is
    there too; on a Mac it is `~/Library/Application Support/BelthasarProject`): `packs/<name>/pack.ini`.
-2. In the game, press F1, tab *Video*, *Art pack*, and choose it. A folder that is not listed is named below the list, with the
+2. In the game, open the Balthasar Menu, tab *Video*, *Art pack*, and choose it. A folder that is not listed is named in the help, with the
    reason (most often a folder inside the folder, from the way it was unpacked).
 
 The internal resolution is at least the pack's while one is on. A pack at 3x looks best at 3x: at 4x some of its columns
@@ -35,7 +35,7 @@ Which part of a figure the scenery hides follows the shapes of the game's own ti
 
 ## For artists
 
-*F1, Video, Export the party's art* writes `packs/original`: the field pictures of the seven characters from your own copy
+*Export party artwork* (the Balthasar Menu's Video tab, on a computer) writes `packs/original`: the field pictures of the seven characters from your own copy
 of the game, enlarged four times. Copy that folder under another name and draw on the copy.
 
 From a command line any figure can be exported, at any scale:

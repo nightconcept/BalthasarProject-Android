@@ -25,6 +25,7 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   lines is Remove bottom black bar, Frames between is Frame interpolation, Video backend is Renderer, Sync is SNES timing
   (Frame-perfect is Original, Free is Fast) and Instant sound uploads is Fast music loading. The keys in
   `ct_settings.ini` are the same.
+- Art packs are in the menu's Video tab (Art pack; Export party artwork on a computer).
 - The menu no longer lists the Steam margins or following a 60 Hz screen. `steam_margins` and `display_sync` in
   `ct_settings.ini` still work.
 - Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the menu's Gameplay tab). While you
