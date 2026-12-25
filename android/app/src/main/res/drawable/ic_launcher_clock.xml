@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The adaptive icon's clock: inside the 66 dp every launcher's shape shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#E8C66A" android:strokeWidth="5"
+        android:pathData="M54,28a26,26 0 1,1 -0.01,0z" />
+    <path android:fillColor="#00000000" android:strokeColor="#E8C66A" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,38L54,54L65,60" />
+</vector>
