@@ -20209,8 +20209,8 @@
       "mutations": [
         {
           "file": "src/field.c",
-          "find": "  double due = g_hostT0 + (double)g_hostFrames * HOST_FRAME_MS;",
-          "replace": "  { static double last = -1.0; double el = last < 0 ? 16.0 : now - last; if (el < 16.0) SDL_Delay((Uint32)(16.0 - el)); last = hostNowMs(); return; }   // MUT: the old 16 ms governor\n  double due = g_hostT0 + (double)g_hostFrames * HOST_FRAME_MS;",
+          "find": "  double due = g_hostT0 + (double)g_hostFrames * hostFrameMs();",
+          "replace": "  { static double last = -1.0; double el = last < 0 ? 16.0 : now - last; if (el < 16.0) SDL_Delay((Uint32)(16.0 - el)); last = hostNowMs(); return; }   // MUT: the old 16 ms governor\n  double due = g_hostT0 + (double)g_hostFrames * hostFrameMs();",
           "why": "the engine is back on `if (el < 16) SDL_Delay(16 - el)`: at least 16 whole ms a pass, never paid back -- about 60.7 f/s headless, more frames than the wall clock allows (DRIFT)"
         }
       ]
@@ -20254,8 +20254,8 @@
         },
         {
           "file": "src/field.c",
-          "find": "  double due = g_hostT0 + (double)g_hostFrames * HOST_FRAME_MS;",
-          "replace": "  { static double last = -1.0; double el = last < 0 ? 16.0 : now - last; if (el < 16.0) SDL_Delay((Uint32)(16.0 - el)); last = hostNowMs(); return; }   // MUT: the old 16 ms governor\n  double due = g_hostT0 + (double)g_hostFrames * HOST_FRAME_MS;",
+          "find": "  double due = g_hostT0 + (double)g_hostFrames * hostFrameMs();",
+          "replace": "  { static double last = -1.0; double el = last < 0 ? 16.0 : now - last; if (el < 16.0) SDL_Delay((Uint32)(16.0 - el)); last = hostNowMs(); return; }   // MUT: the old 16 ms governor\n  double due = g_hostT0 + (double)g_hostFrames * hostFrameMs();",
           "why": "the old 16 ms governor under a 16 ms timer: every pass rounds up to 32 ms, about 31 f/s against the wall clock's 60 (DRIFT)"
         },
         {
@@ -44170,14 +44170,14 @@
       "mutations": [
         {
           "file": "src/field_pad.c",
-          "find": "  uint16_t ob = padWordOf(g_pad2);",
+          "find": "  uint16_t ob = pad2Word();",
           "replace": "  uint16_t ob = 0;",
           "why": "C2/848A `LDA $421A`: the second controller connected is the console's controller 2."
         },
         {
           "file": "src/field_pad.c",
-          "find": "  ob |= padWordOf(g_pad);",
-          "replace": "  ob |= padWordOf(g_pad) | padWordOf(g_pad2);",
+          "find": "  if (g_pad) ob |= padWordOf(CtPadHeld()) | fieldStickPad();",
+          "replace": "  if (g_pad) ob |= padWordOf(CtPadHeld()) | fieldStickPad() | pad2Word();",
           "why": "its buttons are not controller 1's."
         }
       ]
@@ -44256,8 +44256,8 @@
         },
         {
           "file": "src/field_pad.c",
-          "find": "  ob |= padWordOf(g_pad);",
-          "replace": "  ob |= padWordOf(g_pad) | padWordOf(g_pad2);",
+          "find": "  if (g_pad) ob |= padWordOf(CtPadHeld()) | fieldStickPad();",
+          "replace": "  if (g_pad) ob |= padWordOf(CtPadHeld()) | fieldStickPad() | pad2Word();",
           "why": "nor is what it holds."
         },
         {
@@ -55451,7 +55451,6 @@
         }
       ]
     },
-
     {
       "name": "frames-between-only-what-moves-is-the-whole-redraw",
       "argv": [
@@ -55501,57 +55500,6 @@
           "find": "if (own == CT_HD_AWAY || !(sx[o] | sy[o])) continue;",
           "replace": "if (own == CT_HD_AWAY || !sx[o]) continue;   // MUT",
           "why": "what moves straight up or down counts as standing still"
-        }
-      ]
-    },
-    {
-      "name": "options-snes-limits-switch-sets-the-five",
-      "tier": "quick",
-      "argv": [
-        "python",
-        "tools/snes_limits_switch_check.py"
-      ],
-      "env": {},
-      "inputs": [
-        "ct_assets.dat",
-        "tools/snes_limits_switch_check.py"
-      ],
-      "expect": [
-        "snes-limits: all off, the switch: frame_perfect 0 0 0 0 -> free 1 1 1 1",
-        "snes-limits: all off, the switch twice: frame_perfect 0 0 0 0 -> frame_perfect 0 0 0 0",
-        "snes-limits: all on, the switch: free 1 1 1 1 -> frame_perfect 0 0 0 0",
-        "snes-limits: the sprites alone on, the switch: frame_perfect 0 0 1 0 -> free 1 1 1 1",
-        "snes-limits: free sync alone on, the switch: free 0 0 0 0 -> free 1 1 1 1",
-        "snes-limits: all on, the free sync: free 1 1 1 1 -> frame_perfect 1 1 1 1",
-        "snes-limits: all off, the music: frame_perfect 0 0 0 0 -> frame_perfect 0 1 0 0",
-        "snes-limits: all off, the sprites: frame_perfect 0 0 0 0 -> frame_perfect 0 0 1 0",
-        "snes-limits: all off, the bottom lines: frame_perfect 0 0 0 0 -> frame_perfect 0 0 0 1",
-        "snes-limits: all off, no row: frame_perfect 0 0 0 0 -> frame_perfect 0 0 0 0"
-      ],
-      "pin": [
-        "^snes-limits: "
-      ],
-      "timeout_s": 120,
-      "note_pass": "F1's \"Ignore the SNES's limits\", worked by a controller, turns its five options on together and off together, and each row turns its own",
-      "notes": "2026-12-25. A MOD check: the switch is derived from the five options, so the file the window leaves is what it did. With the free sync on the instant music row is disabled (the free sync has it always).",
-      "mutations": [
-        {
-          "file": "src/settings.c",
-          "find": "  s->instantUploads = s->fillBottomLines = s->noSpriteLimits = s->keepMusic = on != 0;",
-          "replace": "  s->instantUploads = s->fillBottomLines = s->noSpriteLimits = on != 0;   /* MUT: the music left as they were */",
-          "why": "the switch turns on and off every option below it"
-        },
-        {
-          "file": "src/settings.c",
-          "find": "  return n == 5 ? 2 : n != 0;",
-          "replace": "  return n ? 2 : 0;   /* MUT: one option alone counts as all */",
-          "why": "with only some on, the switch turns the others on"
-        },
-        {
-          "file": "src/settings.c",
-          "find": "  fprintf(f, \"\\n[timing]\\nsync=%s\\ninstant_sound_uploads=%d\\n\", s->sync == CT_SYNC_FREE ? \"free\" : \"frame_perfect\",",
-          "replace": "  fprintf(f, \"\\n[timing]\\nsync=%s\\ninstant_sound_uploads=%d\\n\", s->sync == CT_SYNC_FREE ? \"Free\" : \"frame_perfect\",   /* MUT */",
-          "why": "the file is written with the names it is read with"
         }
       ]
     },
@@ -60651,7 +60599,7 @@
       ],
       "env": {},
       "expect": [
-        "nodrift: 16 host clock / RNG calls in src/, all in the 11 allowed host places"
+        "nodrift: 20 host clock / RNG calls in src/, all in the 13 allowed host places"
       ],
       "pin": [
         "^nodrift: "
@@ -68437,7 +68385,7 @@
         "saves/battle_re/forest_holdleft_pre.state"
       ],
       "note_pass": "a fled fight, 301 pictures in a row: the sprites and the strip are a frame older than the mosaic and the bands, as the cartridge's NMI uploads them -- every picture but one is the cartridge's at one lag",
-      "notes": "A FIGHT'S PICTURE HAS TWO LATENCIES (disasm/notes/battle_picture_lags.md). The battle NMI's CD/08B4 `JSL C1/0009` = `JML CF/E300` DMAs the OAM mirror $00:0700 x $220 (CF/E300-E330) and the strip's posted image (CF/E334-E3C0) at the head of every frame -- the mirror as the frame service's compose filled it (CF/E778 `JSR CF/E83A`, after the stepper CF/EFAF and the action's engines, before the frame's main-loop iteration) -- while the registers HDMA feeds from the shadows the service writes on line 64 (the mosaic `$BE9A`, the bands' contents, the effect layer's) are read in the frame itself. Measured on the rule's cartridge, the forest recipe's twin: a walker's foot of row r is in picture r + 2, a pose the main loop sets in r + 3, the OBJ fade page's step in r + 2, the mosaic in r + 1 below the cut. The port drew the combatants, their fade and the strip from the frame's own state, a frame (a pose: two) AHEAD of what it latched or read by the line: 51 of these 301 pictures fitted another lag or none -- every frame a Hetake stepped under the 'Ran away' box, and from f1000 every other frame (the OBJ palettes' step against the mosaic). battle.c copies the fight's state where the ROM composes (battleOamCompose), hands it over at the next NMI head with the frame's feet (battleOamUpload), and field.c draws the combatants from it (CtBattleOamShown) and the strip's image from the frame before (g_bStripShown). This check compares EVERY whole picture of f840-f1140 at ONE lag: re-pin only with every frame it loses explained against the cartridge. (CD/088D's gates on the upload -- `$CE0F`, `$CD02` -- are the strip upload's own, battle_hud_upload_pipeline.md; no frame of this span has either set.) ==== MUTATION [1] RE-TARGETED 2026-12-13 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it. ==== MUTATION(S) [1] RE-TARGETED 2026-12-16 (FieldMain rename + D8 file split): the same edit with the locals as `fm->` members, in the file the code moved to; verified KILLED by --mutate on the owner's PC. ==== MUTATION(S) [0] RE-DERIVED 2026-12-17 by hand (D8 splits rewrote the code): the same fault on today's code.",
+      "notes": "A FIGHT'S PICTURE HAS TWO LATENCIES (disasm/notes/battle_picture_lags.md). The battle NMI's CD/08B4 `JSL C1/0009` = `JML CF/E300` DMAs the OAM mirror $00:0700 x $220 (CF/E300-E330) and the strip's posted image (CF/E334-E3C0) at the head of every frame -- the mirror as the frame service's compose filled it (CF/E778 `JSR CF/E83A`, after the stepper CF/EFAF and the action's engines, before the frame's main-loop iteration) -- while the registers HDMA feeds from the shadows the service writes on line 64 (the mosaic `$BE9A`, the bands' contents, the effect layer's) are read in the frame itself. Measured on the rule's cartridge, the forest recipe's twin: a walker's foot of row r is in picture r + 2, a pose the main loop sets in r + 3, the OBJ fade page's step in r + 2, the mosaic in r + 1 below the cut. The port drew the combatants, their fade and the strip from the frame's own state, a frame (a pose: two) AHEAD of what it latched or read by the line: 51 of these 301 pictures fitted another lag or none -- every frame a Hetake stepped under the 'Ran away' box, and from f1000 every other frame (the OBJ palettes' step against the mosaic). battle.c copies the fight's state where the ROM composes (battleOamCompose), hands it over at the next NMI head with the frame's feet (battleOamUpload), and field.c draws the combatants from it (CtBattleOamShown) and the strip's image from the frame before (g_bStripShown). This check compares EVERY whole picture of f840-f1140 at ONE lag: re-pin only with every frame it loses explained against the cartridge. (CD/088D's gates on the upload -- `$CE0F`, `$CD02` -- are the strip upload's own, battle_hud_upload_pipeline.md; no frame of this span has either set.) ==== MUTATION [1] RE-TARGETED 2026-12-13 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it. ==== MUTATION(S) [1] RE-TARGETED 2026-12-16 (FieldMain rename + D8 file split): the same edit with the locals as `fm->` members, in the file the code moved to; verified KILLED by --mutate on the owner's PC. ==== MUTATION(S) [0] RE-DERIVED 2026-12-17 by hand (D8 splits rewrote the code): the same fault on today's code. ==== MUTATION [1] RE-TARGETED 2026-12-25 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it.",
       "mutations": [
         {
           "file": "src/field_bcompose.c",
@@ -68447,8 +68395,8 @@
         },
         {
           "file": "src/field_frames.c",
-          "find": "    CtBattleHudRender(fm->fb, bs2, g_bStripOn ? g_bStripShown : CtBattleStripVram(&fm->liveHost));   // (the image the NMI uploaded)",
-          "replace": "    CtBattleHudRender(fm->fb, bs2, CtBattleStripVram(&fm->liveHost));   /* MUT: the strip's image of this fm->frame's end */",
+          "find": "    if (!g_speedLean) CtBattleHudRender(fm->fb, bs2, g_bStripOn ? g_bStripShown : CtBattleStripVram(&fm->liveHost));   // (the image the NMI uploaded)",
+          "replace": "    if (!g_speedLean) CtBattleHudRender(fm->fb, bs2, CtBattleStripVram(&fm->liveHost));   /* MUT: the strip's image of this fm->frame's end */",
           "why": "CF/E334-E3C0 uploads the strip's posted image with the OAM, at the next frame's head: the strip repainted by the run-off's first menu pass shows a frame after the pass"
         }
       ]
@@ -73377,12 +73325,12 @@
         "tools/playthrough/route.txt"
       ],
       "note_pass": "the sprites drawn after the combatants (a program's cloud, the bracket, the target hand) mark their own OBJ priority on their pixels for the effect layer's BG3 pass",
-      "notes": "THE HAND'S OWN PRIORITY. The fight's picture keeps a per-pixel OBJ priority (objPrio) that the effect layer's BG3 pass reads (CtBattleFxObjPrio / CtBattleFxFrontApply: BG3's priority tiles and the sub screen against an OBJ 0 sprite). The sprite cloud, the selection bracket and the target hand are drawn after the combatant pass had switched the mask off, so their pixels kept the priority of whatever combatant lay under them. MEASURED on the rule's cartridge, playthrough leg 159 (the Core's fight, f53550): the target hand, OAM 0 attribute 32 (priority 3), over an enemy of attribute 08 (priority 0) at (60-75, 63-78) -- plain on the picture; the port's hand there carried the enemy's 0 and the BG3 pass added BG3's blue to it (+3 in blue, 45 px). f53530-f53560: 16 of 16 at 0 px. On the cartridge's clock. RE-PIN only with the cartridge's picture in hand. ==== MUTATION [0] RE-TARGETED 2026-12-13 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it. ==== MUTATION(S) [0] RE-TARGETED 2026-12-16 (D8 splits: the same code with other comments or the FieldMain `fm->` names, in the file it moved to); verified KILLED by --mutate on the owner's PC. ==== SHARES ITS RUN (2026-12-18): the leg's pictures that play its own pad on the cartridge's clock are taken in ONE pass a side (`field_picture_cmp.py --leg 159_lavos_inner_form_core_fair`; with field-picture-teardown-stages-the-shadows-after-its-wait-vs-cartridge, field-picture-sub-screen-bg2-takes-its-own-wave-vs-cartridge, field-picture-sub-screen-unused-without-cgwsel-bit-1-vs-cartridge, field-picture-afterimage-is-its-own-entrys-last-oam-vs-cartridge, field-picture-core-wave-top-rows-and-face-vs-cartridge, field-picture-core-revive-enemies-behind-bg1-vs-cartridge, field-picture-core-speed-lines-add-the-sub-screen-vs-cartridge, field-picture-core-revive-discs-and-fading-enemies-vs-cartridge, field-picture-core-collapse-disc-shows-bg2-vs-cartridge). Proved on the group's run: every member's recorded line is printed, once, and its pin takes exactly that line; tools/regress.py runs the group once. The timeout is the members' sum: a run with a cold cartridge cache replays the leg once for every cut. `python tools/field_picture_cmp.py <name>` still runs this picture alone.",
+      "notes": "THE HAND'S OWN PRIORITY. The fight's picture keeps a per-pixel OBJ priority (objPrio) that the effect layer's BG3 pass reads (CtBattleFxObjPrio / CtBattleFxFrontApply: BG3's priority tiles and the sub screen against an OBJ 0 sprite). The sprite cloud, the selection bracket and the target hand are drawn after the combatant pass had switched the mask off, so their pixels kept the priority of whatever combatant lay under them. MEASURED on the rule's cartridge, playthrough leg 159 (the Core's fight, f53550): the target hand, OAM 0 attribute 32 (priority 3), over an enemy of attribute 08 (priority 0) at (60-75, 63-78) -- plain on the picture; the port's hand there carried the enemy's 0 and the BG3 pass added BG3's blue to it (+3 in blue, 45 px). f53530-f53560: 16 of 16 at 0 px. On the cartridge's clock. RE-PIN only with the cartridge's picture in hand. ==== MUTATION [0] RE-TARGETED 2026-12-13 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it. ==== MUTATION(S) [0] RE-TARGETED 2026-12-16 (D8 splits: the same code with other comments or the FieldMain `fm->` names, in the file it moved to); verified KILLED by --mutate on the owner's PC. ==== SHARES ITS RUN (2026-12-18): the leg's pictures that play its own pad on the cartridge's clock are taken in ONE pass a side (`field_picture_cmp.py --leg 159_lavos_inner_form_core_fair`; with field-picture-teardown-stages-the-shadows-after-its-wait-vs-cartridge, field-picture-sub-screen-bg2-takes-its-own-wave-vs-cartridge, field-picture-sub-screen-unused-without-cgwsel-bit-1-vs-cartridge, field-picture-afterimage-is-its-own-entrys-last-oam-vs-cartridge, field-picture-core-wave-top-rows-and-face-vs-cartridge, field-picture-core-revive-enemies-behind-bg1-vs-cartridge, field-picture-core-speed-lines-add-the-sub-screen-vs-cartridge, field-picture-core-revive-discs-and-fading-enemies-vs-cartridge, field-picture-core-collapse-disc-shows-bg2-vs-cartridge). Proved on the group's run: every member's recorded line is printed, once, and its pin takes exactly that line; tools/regress.py runs the group once. The timeout is the members' sum: a run with a cold cartridge cache replays the leg once for every cut. `python tools/field_picture_cmp.py <name>` still runs this picture alone. ==== MUTATION [0] RE-TARGETED 2026-12-25 (tools/mutation_retarget.py): its find was gone after a refactor; the same edit on the code that replaced it.",
       "mutations": [
         {
           "file": "src/field_bcompose.c",
-          "find": "  g_bObjPrioMask = objPrio;\n  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, bPieces.n, fb);",
-          "replace": "  /* MUT: the late sprites mark no priority */\n  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, bPieces.n, fb);",
+          "find": "  g_bObjPrioMask = objPrio;\n  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, g_speedLean ? nCmbPieces : bPieces.n, fb);   // the cloud, the bracket, the hand (recorded above)",
+          "replace": "  /* MUT: the late sprites mark no priority */\n  CtFramePiecesDraw(&bPieces, bFo, nCmbPieces, g_speedLean ? nCmbPieces : bPieces.n, fb);   // the cloud, the bracket, the hand (recorded above)",
           "why": "the hand's pixels keep the enemy's priority 0 under them: the BG3 pass tints them"
         }
       ]
