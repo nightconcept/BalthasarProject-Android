@@ -539,7 +539,7 @@ void fieldWideSides(FieldMain* fm, const CtFrameMap* map, uint8_t* cover) {
   const int haveL = wext && map->layers;         // (the room's layers under / over the margins)
   const int wextL = haveL && (e->bg & 4);        // (the room's BG3 over the margins when it scrolls on its own: fieldWideExtBg3)
   const int cutL = e->cutL, cutR = e->cutR;      // (a 16:9 side ends inside the margins' columns, a 21:9 one goes past them)
-  for (int y = 0; y < map->ch; y++)
+  if (!g_speedLean) for (int y = 0; y < map->ch; y++)
     for (int x = 0; x < map->wideW; x++) {
       if (x == map->wideX) x += CAMW;
       if (x >= map->wideW) break;
@@ -593,6 +593,6 @@ void fieldWideSides(FieldMain* fm, const CtFrameMap* map, uint8_t* cover) {
   if (cover) return;
   fm->mot->mx0 = wrapRoom ? -(1 << 30) : wm0; fm->mot->mx1 = wrapRoom ? 1 << 30 : wm1;   // (the frames between: no edge in a
                                                                                     //  wrapping room, the margins fixed)
-  for (int y = 0; y < fm->ch; y++) memcpy(fm->fbView + (size_t)y * CAMW * 3, fm->fb + ((size_t)y * fm->wideW + fm->wideX) * 3, (size_t)CAMW * 3);
+  if (!g_speedLean) for (int y = 0; y < fm->ch; y++) memcpy(fm->fbView + (size_t)y * CAMW * 3, fm->fb + ((size_t)y * fm->wideW + fm->wideX) * 3, (size_t)CAMW * 3);
   fm->fb = fm->fbView; fm->camx += fm->wideX;
 }

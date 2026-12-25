@@ -33,6 +33,7 @@ void seqNmiCount(void);
 void raceSndDeferredFlush(uint8_t* w);
 CtRaceIo raceIoFor(uint8_t* w);
 void hostTitleDrew(const CtFrameTitle* ti);
+extern int g_speedLean;                // ...and its passes over pixels are left out
 extern int g_speedPct, g_speedHide;    // the game speed (a mod), and: this frame is not presented
 void hostDebugPictures(int n);
 void footPrio(const Coll* c, int wx, int wy, int* topF, int* botF);

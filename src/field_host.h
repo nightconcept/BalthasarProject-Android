@@ -34,6 +34,7 @@ int hostKeepMusic(void);
 uint32_t ctFnv32(const uint8_t* p, size_t n);
 FILE* mapEditsOpen(void);
 int hostWideW(void);
+extern int g_speedLean;                // above 1x, a frame that is not shown: the passes that only make pixels are left out
 CtWram* fieldWram(void);
 void fieldSoundFlush(uint8_t* mem7E);
 

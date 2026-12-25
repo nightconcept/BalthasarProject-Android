@@ -159,6 +159,7 @@ int g_sndPaced = 0;          // a paced real-time host (not --selftest, not CT_N
 // The game speed (a mod: settings.h battleSpeed / fieldSpeed, speed.h): the same frames, due closer together. The picture
 // is presented at most at the screen's rate (hostSpeedSkip), and the sound is shortened to match (field_audioloop.c).
 int g_speedPct = 100;
+int g_speedLean = 0;                    // ...and its passes over pixels are left out: what they draw goes to a picture nobody sees
 int g_speedHide = 0;                    // above 1x: this frame is not presented, so its costly pictures are not drawn
 static double hostFrameMs(void) { return HOST_FRAME_MS * 100.0 / g_speedPct; }
 static double g_hostT0 = -1.0;          // ms (performance counter), the anchor frame k is counted from
@@ -1668,7 +1669,7 @@ static void fieldOverSprites(FieldMain* fm, const CtFrameMap* map, uint8_t* cove
     //  map above is drawn through it, and the priority tiles are the same layers' on the same lines.
     //  battle_fx_streamer.md.)
     fm->fgSkipped = 0;
-    if (map->fgPrio && !dbg.noFg)
+    if (map->fgPrio && !dbg.noFg && !g_speedLean)
       for (int y = 0; y < map->ch; y++)
         for (int x = 0; x < map->cw; x++) {
           size_t bo = ctFrameMapAt(map, x, y);
@@ -1690,7 +1691,7 @@ static void fieldOverSprites(FieldMain* fm, const CtFrameMap* map, uint8_t* cove
     // -- but for a pixel a sprite was mixed into as its sub pixel (g_objSubDone): OBJ on both screens, or on the sub
     // screen alone (TM 04 / TS 13 / CGADSUB 44). field_bg3_wave_and_obj_under_bg.md.
     { const uint8_t* ml = map->mainLvl;
-      if (map->cov && !dbg.noFg && map->covW == map->W && map->covH == map->H && ml)
+      if (map->cov && !dbg.noFg && !g_speedLean && map->covW == map->W && map->covH == map->H && ml)
         for (int y = 0; y < map->ch; y++)
           for (int x = 0; x < map->cw; x++) {
             size_t bo = ctFrameMapAt(map, x, y), i = (size_t)y * g_fw + x;
@@ -3363,6 +3364,12 @@ int main(int argc, char** argv) {
     g_speedBakeOwed = fm->f.sd && fm->bgDirty && g_speedHide;           // (above 1x: baked for the next frame that is shown)
     if (fm->f.sd && fm->bgDirty && !g_speedHide) fieldMapBake(&fm->f);
     g_bwW = 0;
+    // Above 1x a frame that is not shown runs all of the game, and of its picture what later frames read (the rows' colour
+    // records, the sprites' lists). Its pixels go to a buffer of their own, so fm->fb stays the last picture shown (the
+    // menu's opening, a sequence's, start from it), and the passes that only make pixels are skipped (g_speedLean).
+    static uint8_t leanFb[CAMW * CAMH * 3]; uint8_t* const shownFb = fm->fb;
+    g_speedLean = g_speedHide && fm->f.vm && !fm->gwN && !(fm->seqId >= 0 && fm->seqOpen != 0);
+    if (g_speedLean) fm->fb = leanFb;
     fm->fbView = fm->fb;
     if (fm->wideW > CAMW) { fm->fb = g_wfb; fm->camx -= fm->wideX; }
     g_fw = fm->wideW; g_fx = fm->wideX;
@@ -3415,7 +3422,7 @@ int main(int argc, char** argv) {
     // (the offsets the canvas was baked at -- the picture's -- not the VM's of this moment: a self-scrolling layer moved since)
     if (fm->f.sd) { fm->mot->o2x = map->o2x; fm->mot->o2y = map->o2y; fm->mot->o3x = map->o3x; fm->mot->o3y = map->o3y; }
     else if (fm->f.vm) CtSceneLayerOffsets(fm->f.vm, &fm->mot->o2x, &fm->mot->o2y, &fm->mot->o3x, &fm->mot->o3y);
-    for (int y = 0; y < map->ch; y++)
+    if (!g_speedLean) for (int y = 0; y < map->ch; y++)
       for (int x = 0; x < map->cw; x++)
         memcpy(fm->fb + ((size_t)y * g_fw + x) * 3, map->rgb + ctFrameMapAt(map, x, y) * 3, 3);
     fieldArenaApartFrame(fm, map);   // the arena rows whose two layers move apart.
@@ -3475,7 +3482,7 @@ int main(int argc, char** argv) {
         memset(g_objSubMask, 0, (size_t)g_fw * CAMH);
         memset(g_objSubTop, 0, (size_t)g_fw * CAMH);
         memset(g_objSubDone, 0, (size_t)g_fw * CAMH);
-        for (int y = 0; y < map->ch; y++)
+        if (!g_speedLean) for (int y = 0; y < map->ch; y++)
           for (int x = 0; x < map->cw; x++) {
             size_t bi = ctFrameMapAt(map, x, y), i = (size_t)y * g_fw + x;
             if (!(mcov[bi] & be)) continue;
@@ -3488,7 +3495,7 @@ int main(int argc, char** argv) {
             memcpy(g_objSubRgb + i * 3, mainPre + bi * 3, 3);
           }
       } }
-    for (int y = 0; y < map->ch; y++)                    // the map, behind everything that follows: each pixel its layer
+    if (!g_speedLean) for (int y = 0; y < map->ch; y++)  // the map, behind everything that follows: each pixel its layer
       for (int x = 0; x < map->cw; x++)                  // (at the camera alone: the fight's line records not taken)
         fm->mot->own[y * g_fw + x] = (uint8_t)CtMotMapOwner(map->motCov ? map->motCov[ctFrameMapWrap(map, map->camX + x, map->camY + y)] : 1, 0);
     // The caption plane (fieldVramSink, fieldBg3PlaneRow): BG3 from the VRAM image while its tilemap is the WRAM the NMI
@@ -3675,7 +3682,7 @@ int main(int argc, char** argv) {
           if (g_frameCaption.on) fieldCaptionPlaneImage(&g_frameCaption, &g_framePalette, fx);
           fm->mot->nativeFx = fx;
         } } }
-    if (fm->mot->valid) memcpy(g_motPic, fm->wideW > CAMW ? g_wfb : fm->fb, (size_t)fm->wideW * CAMH * 3);
+    if (fm->mot->valid && !g_speedLean) memcpy(g_motPic, fm->wideW > CAMW ? g_wfb : fm->fb, (size_t)fm->wideW * CAMH * 3);
     g_frameScreen = (CtFrameScreen){ .level = 15, .levelOver = 15, .over = 0, .blankFrom = CAMH, .motLevel = 15 };   // (the frame's screen part, filled below)
     // ---- dialogue box overlay: decision box (cursor) or line-scrolled text (typewriter) ----
     // The band is this iteration's $0127: the window's HDMA tables are built by C0/00C7's `JSL FD/C2C1` (FD/CFCF or
@@ -3881,7 +3888,8 @@ int main(int argc, char** argv) {
 
     presentShot(fm->fb, CAMW, CAMH, fm->frameNo, (CtWramSys(fieldWram())[0x100] | (CtWramSys(fieldWram())[0x101] << 8)), "field");
     if (fm->gwN || (fm->seqId >= 0 && fm->seqOpen != 0)) fm->mot->valid = 0;   // a stage's own picture replaced the field's
-    { const uint8_t* shown = fm->fb; int shownW = CAMW;
+    if (g_speedLean) { fm->fb = shownFb; hostPresentMot(fm->pr, fm->fb, CAMW, fm->mot->valid); }   // (not presented: hostPresentMot counts it)
+    else { const uint8_t* shown = fm->fb; int shownW = CAMW;
       if (fm->wideW > CAMW && !fm->gwN && !(fm->seqId >= 0 && fm->seqOpen != 0)) {   // the widescreen: its sides around the finished view
         fieldWideAssemble(g_wide, g_wfb, fm->fb, fm->wideW, fm->wideX, fm->wideXc, &g_frameScreen, fm->mot, &g_frameWin);
         shown = g_wide; shownW = fm->wideW;
