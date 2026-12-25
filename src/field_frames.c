@@ -107,6 +107,7 @@
 #include "field_state.h"
 #include "field_nmi.h"
 #include "field_frames.h"
+#include "field_states.h"
 #include "field_ram.h"
 #include "maphd.h"
 #include "battle_ram.h"
@@ -484,7 +485,8 @@ void fieldColdResetFrame(FieldMain* fm) {
     // C0/0066 `LDX $0100` -- a field location, since the clear left it 0: the reboot handler's own field arm
     // (`if (rebootReq)`), taken here because that handler has already run this frame. The reset's CPU time is owed
     // as the load's black frames (coldResetCyc), so no host frame may sit between the JML and the load.
-    { int rl = cw[MR_FIELD_LOCATION] | (cw[MR_FIELD_LOCATION + 1] << 8), rtx = cw[MR_FIELD_LEAD_TILE_X], rty = cw[MR_FIELD_LEAD_TILE_Y], rb = cw[MR_FIELD_LEAD_FACING];
+    if (!fieldStatesResetPend(fm, cw)) {
+      int rl = cw[MR_FIELD_LOCATION] | (cw[MR_FIELD_LOCATION + 1] << 8), rtx = cw[MR_FIELD_LEAD_TILE_X], rty = cw[MR_FIELD_LEAD_TILE_Y], rb = cw[MR_FIELD_LEAD_FACING];
       fm->pendKind = 1; fm->pendDest = rl;
       fm->pendX = (rtx * 256 + ((rb & 0x04) ? 0x00 : 0x80)) / 16.0;
       fm->pendY = (rty * 256 + ((rb & 0x08) ? 0x7F : 0xFF)) / 16.0;

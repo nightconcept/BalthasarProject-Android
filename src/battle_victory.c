@@ -286,7 +286,16 @@ static void battleResolveDrops(CtBattleHost* h) {
 // ROM's template order (XP -> TP -> Gold -> item(s) -> level-up(s)), skipping zero/absent lines. Called once when
 // victory is entered; battleResultsTick then walks the sequence on the ROM's own cadence (CD/01B3): the lines
 // auto-advance, they do not wait for A.
+static int g_xpRate = 100, g_goldRate = 100;                  // (a mod: the host's options, in percent)
+void CtBattleRewardRates(int xpPct, int goldPct) { g_xpRate = xpPct; g_goldRate = goldPct; }
+static int rewardAt(int v, int pct, int most) {             // at least 1 of what was won, at most what its field holds
+  if (pct == 100 || v <= 0) return v;
+  long long r = (long long)v * pct / 100;
+  return r < 1 ? 1 : r > most ? (v > most ? v : most) : (int)r;
+}
 void battleBuildResults(CtBattleHost* h) {
+  h->rewXp = rewardAt(h->rewXp, g_xpRate, 0xFFFF);            // (before the text and the award: both read these)
+  h->rewGp = rewardAt(h->rewGp, g_goldRate, 0xFFFF);
   battleResolveDrops(h);                                      // battle_drop_charm.md: roll the pending drops first
   h->resultN = 0; h->resultLine = -1; h->resultPhase = -1; h->resultPhaseT = 0;
   // The tech pass, read-only: C1/F205 on a copy of the WRAM -- what this victory will learn, single, dual and triple

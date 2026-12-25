@@ -100,13 +100,16 @@ folder, so back up `ct_sram.srm` before you clear it.
 
 ## Controls
 
-The app is set up for the AYN Odin 3; any other controller or phone works the same way.
+The app is set up for the AYN Odin 3 and the Retroid Pocket 5; any other controller or phone works the same way.
 
 - **Start + Select**, pressed together, or the **Back** button open the Balthasar Menu (`src/menu_ui.cpp`). The same
   buttons, or B, close it. The menu works with the controller and by touch.
 - **The Odin's buttons** drive the game as printed: A confirms, B cancels. If A and B act the wrong way round, change
   *Controls > Button layout* to *Nintendo (swapped)*: the Odin's own "controller style" setting changes what its buttons report.
+- **The Retroid's buttons**: match *Controls > Button layout* to the Retroid's *Controller style*: *Nintendo* for Retro,
+  *Nintendo (swapped)* for Xbox.
 - **Game speed**: L2 is slower and R2 is faster, 1x to 4x, for where you are (in a fight or outside one).
+- **Save states** are `ct_state1.sav` to `ct_state5.sav`, in the same folder as `ct_sram.srm`.
 - **Every button** can be changed under *Controls*: select a row, press A, then the new button.
 - **Touch controls** (`src/touchpad.c`): off by default; *Overlays > Touch controls* switches them on, with their
   opacity and size. The d-pad is bottom left (eight directions; a finger may slide). A/B/X/Y are bottom right, placed as

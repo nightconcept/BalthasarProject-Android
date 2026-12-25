@@ -104,6 +104,10 @@ short at 16:9).
 Under mode 7 (the time gauge, the world map screen, the turning map after a defeat by Lavos) the sides are black, and
 there are no frames between: the frame itself is shown (disasm/notes/lavos_defeat_map.md).
 
+Where a room blends its layers (fog, water, a glow), the columns past its edge blend too: the layer that is drawn there
+meets the other screen's colour at the edge, most often that screen's commonest colour in the edge columns
+(`fieldBeyondEnd`, `CtSceneBeyondMix`). Without it 0D7's fog was twice as bright beside the room as in it.
+
 ## Objects in the sides
 
 The ROM latches and draws an object only inside its camera window (C0/A88D: two tiles past the 256 columns). An object

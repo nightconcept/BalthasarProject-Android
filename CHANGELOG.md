@@ -124,9 +124,18 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   `ct_settings.ini` are the same.
 - The menu no longer lists the Steam margins or following a 60 Hz screen. `steam_margins` and `display_sync` in
   `ct_settings.ini` still work.
-- Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the menu's Speed tab). While you
+- Game speed: 1x, 1.5x, 2x, 3x or 4x, set apart for fights and for everything else (the menu's Gameplay tab). While you
   play, L2 (or the - key) is slower and R2 (or =) is faster. The sound plays faster at its normal pitch. Menus, shops and
   the motorcycle race stay at 1x. At 1x, the default, nothing changes.
+- Speeds above 1x take less than half the work they did: the pictures between the ones you see are no longer drawn.
+- Save states: five slots in the menu's Save states tab, each with its picture, place and play time. You can save while
+  you control your party, in a room or on the world map, and load at any time except in the game's own menus, during a
+  scene change and in the $C3 stages. A state from an older version opens at the same place, with the room as you would enter it.
+- Battle rewards: XP and money from won battles at 1x, 1.5x, 2x, 3x or 4x, each its own setting (Gameplay tab). Tech
+  Points and items stay the same.
+- Widescreen: a room's fog keeps its brightness past the room's edge.
+- Android: the menu knows the Retroid Pocket 5 (its drawing, its controller style, its 60 Hz screen), and the app's icon
+  is round.
 
 ## [0.38.0-preview] - 2026-12-24
 
