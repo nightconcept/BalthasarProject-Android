@@ -93,7 +93,7 @@ jobs:
           python-version: '3.13'
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: '17'
       - name: The Android SDK's pieces (the NDK, CMake 3.22.1, platform 36)
         run: |
