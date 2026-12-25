@@ -102,7 +102,7 @@ the characters and enemies, on the field and in fights, and the scenery they sta
 
 The pack in the picture is only an example: a script ([`tools/release/example_pack.py`](tools/release/example_pack.py))
 smooths the game's own figures. No pack comes with the project. To use one, put its folder in `packs/`, in the game's
-folder, and pick it in the Balthasar Menu, *Video*, *Art pack*. To draw one, *Export the party's art* and *Export the scenery* on the same
+folder, and pick it in the Balthasar Menu, *Video*, *Art pack*. To draw one, *Export party artwork* and *Export scenery* on the same
 tab write the game's pictures from your own copy: copy that folder and draw on the copy. The exported pictures are the
 game's art, so share only what you drew.
 
@@ -273,10 +273,10 @@ folder in the macOS app and on Android and the Switch (`CT_SETTINGS` sets anothe
 
 | Tab | Options |
 |---|---|
-| Video | **Widescreen** (off, 16:9, 16:10, 21:9, or fill screen, in whole pixels), scaling (fit, integer, stretch, or integer overscan: the next whole factor up, cutting only lines the game keeps empty), aspect ratio, filter, **widescreen scene fixes**, **remove bottom black bar**, **frame interpolation** (frames between the game's 60, one frame later), **internal resolution** (1x to 4x), VSync. On a computer also fullscreen, window size and the renderer (SDL with its driver, OpenGL 3.3 or Vulkan; applied at the next start) |
+| Video | **Widescreen** (off, 16:9, 16:10, 21:9, or fill screen, in whole pixels), scaling (fit, integer, stretch, or integer overscan: the next whole factor up, cutting only lines the game keeps empty), aspect ratio, filter, **widescreen scene fixes**, **remove bottom black bar**, **frame interpolation** (frames between the game's 60, one frame later), **internal resolution** (1x to 4x), **remove sprite limit** (large enemies and effects are drawn whole), VSync, **art packs**. On a computer also fullscreen, window size and the renderer (SDL with its driver, OpenGL 3.3 or Vulkan; applied at the next start) |
 | Speed | **Battle speed** and **field speed** (everything outside battle), 1x to 4x (menus, shops and the motorcycle race stay at 1x). The sound is shortened at its normal pitch; the play clock counts the game's frames, so it runs faster too |
-| Audio & timing | Volume and mute. **SNES timing**: original (default) or fast. In fast mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Fast music loading** (a mod, always on in fast mode) sends a new song or a battle's sound set at once |
-| Controls | One controller button and one key for each SNES button and for the game speed; the buttons that open the menu; where A is printed on your controller; the left stick as the d-pad |
+| Audio & timing | Volume and mute. **Uninterrupted music**: a sound effect no longer cuts out part of the song. **SNES timing**: original (default) or fast. In fast mode, waits that exist only because the SNES was busy (song uploads, load stalls) cost no frames. **Fast music loading** (a mod, always on in fast mode) sends a new song or a battle's sound set at once |
+| Controls | One controller button and one key for each SNES button and for the game speed; the buttons that open the menu; where A is printed on your controller; the left stick as the d-pad; **erase saves with one controller** on the Load screen |
 | Overlays | The touch controls, and the **input display**: a small SNES pad that lights the buttons the game receives |
 | System | Resume game, quit game, reset all settings |
 

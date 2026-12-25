@@ -304,7 +304,7 @@ enum {                                                     // the rows' ids; 0..
   R_WIDE = 20, R_SCALE, R_ASPECT, R_FILTER, R_EDGES, R_SCENE, R_BOTTOM, R_MOTION, R_RES, R_VSYNC, R_FULL, R_WINDOW, R_BACKEND, R_DRIVER,
   R_BATTLE, R_FIELD, R_VOLUME, R_MUTE, R_SYNC, R_INSTANT, R_DEVICE, R_OPENER, R_LETTERS, R_STICK, R_RESET,
   R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN,
-  R_XP, R_MONEY, R_ART, R_EXPORT, R_VERSION, R_AUTOSAVE, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_FILES
+  R_XP, R_MONEY, R_ART, R_EXPORT, R_EXPORT_MAP, R_SPRITES, R_VOICES, R_ERASE, R_VERSION, R_AUTOSAVE, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_FILES
 };
 struct Row {
   RowType t; int id; const char* label;
@@ -382,6 +382,7 @@ static void build(void) {
       onoff(R_SCENE, "Widescreen scene fixes", &s->sceneAdjust)->off = s->widescreen == CT_WIDE_OFF;
       onoff(R_BOTTOM, "Remove bottom black bar", &s->fillBottomLines);
       add(HEAD, 0, "Rendering");
+      onoff(R_SPRITES, "Remove sprite limit", &s->noSpriteLimits, CT_OVL_VIDEO);
       onoff(R_MOTION, "Frame interpolation", &s->interpolate)->off = handheldForm() && s->vsync && screen60();
       choice(SEG, R_RES, "Internal resolution", &s->renderScale, rv, rn, 4);
       onoff(R_VSYNC, "VSync", &s->vsync, CT_OVL_VIDEO);
@@ -390,7 +391,7 @@ static void build(void) {
       choice(PICK, R_ART, "Art pack", &g_pack, NULL, g_packLabel, g_packN + 1)->off = !g_packN;
 #if !defined(__ANDROID__) && !defined(__SWITCH__)          // (there the window is the screen, and OpenGL ES the only way)
       if (handheldForm()) break;
-      add(BUTTON, R_EXPORT, "Export party artwork");
+      add(BUTTON, R_EXPORT, "Export party artwork"); add(BUTTON, R_EXPORT_MAP, "Export scenery");
       static const int zv[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }; static const char* const zn[8] = { "1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x" };
       static const char* const bn[3] = { "SDL", "OpenGL", "Vulkan" };
       add(HEAD, 0, "Window");
@@ -417,6 +418,7 @@ static void build(void) {
       static int zero; zero = 0;
       add(HEAD, 0, "Sound");
       slide(R_VOLUME, "Volume", &s->volume, vol); onoff(R_MUTE, "Mute", &s->mute);
+      onoff(R_VOICES, "Uninterrupted music", &s->keepMusic);
       add(HEAD, 0, "Timing");
       choice(SEG, R_SYNC, "SNES timing", &s->sync, NULL, sy, 2);
       if (s->sync == CT_SYNC_FREE) choice(PICK, R_INSTANT, "Fast music loading", &zero, NULL, always, 1)->off = true;
@@ -437,6 +439,7 @@ static void build(void) {
       add(HEAD, 0, "Controller");
       choice(PICK, R_LETTERS, "Button layout", &s->padLetters, NULL, ln, 3);
       onoff(R_STICK, "Left stick movement", &s->padStick);
+      onoff(R_ERASE, "Erase saves with one controller", &s->eraseOnePad);
       add(BUTTON, R_RESET, "Reset controls");
       break; }
     case T_SCREEN: {
@@ -568,8 +571,9 @@ static void press(Row* r) {
       if (r->id == R_BACK) g_ch |= CT_OVL_CLOSE;
       else if (r->id == R_QUIT) { g_mode = M_QUIT; g_choice = 1; }
       else if (r->id == R_RESTORE) { g_mode = M_RESTORE; g_choice = 1; }
-      else if (r->id == R_EXPORT) {
-        int kept = 0; const int k = CtArtExport("packs/original", 0, 6, 0, &kept);
+      else if (r->id == R_EXPORT || r->id == R_EXPORT_MAP) {
+        int kept = 0;
+        const int k = r->id == R_EXPORT ? CtArtExport("packs/original", 0, 6, 0, &kept) : CtMapArtExport("packs/original", 0, 0, 255, 0, -1, &kept);
         if (k < 0) snprintf(g_packWrote, sizeof g_packWrote, "Couldn\xE2\x80\x99t write the pictures.");
         else snprintf(g_packWrote, sizeof g_packWrote, "Saved %d pictures. %d were already there.", k, kept);
         packsRead();
@@ -578,7 +582,7 @@ static void press(Row* r) {
         CtSettings d; CtSettingsDefaults(&d);
         memcpy(s->keys, d.keys, sizeof s->keys); memcpy(s->pad, d.pad, sizeof s->pad);
         s->keySlower = d.keySlower; s->keyFaster = d.keyFaster; s->padSlower = d.padSlower; s->padFaster = d.padFaster;
-        s->menuCombo = d.menuCombo; s->padStick = d.padStick;
+        s->menuCombo = d.menuCombo; s->padStick = d.padStick; s->eraseOnePad = d.eraseOnePad;
       }
       break;
     default: break;
@@ -808,6 +812,11 @@ static const char* helpOf(const Row* r, const char** title) {
       static char b[400];
       snprintf(b, sizeof b, "Saves the party\xE2\x80\x99s field artwork to packs/original at 4x size, as a starting point for your own art pack. Existing pictures are kept.%s%s", g_packWrote[0] ? "\n-" : "", g_packWrote);
       return b; }
+    case R_EXPORT_MAP: {
+      static char b[400];
+      snprintf(b, sizeof b, "Saves the scenery of every place and battle to packs/original at 4x size, as a starting point for your own art pack. Existing pictures are kept.\n~Writes 202 pictures (30 MB). The game stops for a moment.%s%s", g_packWrote[0] ? "\n-" : "", g_packWrote);
+      return b; }
+    case R_SPRITES: return "Draws every sprite in full. The SNES can only draw 32 sprites on a line, so parts of large enemies and effects flicker or go missing.";
     case R_BATTLE: return "Sets the game speed in battle. [slow] and [fast] also change it during a battle.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.\n~Separate from the game\xE2\x80\x99s Battle Speed setting.";
     case R_FIELD: return "Sets the game speed outside battle, including cutscenes and the world map. [slow] and [fast] also change it while you play.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
     case R_XP: return "Multiplies the XP you get for winning a battle. Tech Points stay the same.\n~Party members who aren\xE2\x80\x99t in the battle get their usual share of the higher amount.";
@@ -815,6 +824,7 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_VOLUME: return "Sets the volume of music and sound effects.";
     case R_AUTOSAVE: return "Saves to the Autosave slot while you control your party. Your five slots are never touched.";
     case R_MUTE: return "Turns off all sound.";
+    case R_VOICES: return "Keeps the whole song playing during sound effects. On the SNES, a sound effect cuts out part of the music, such as the bass, until it ends.";
     case R_SYNC: return "Sets whether to keep the SNES\xE2\x80\x99s loading pauses.\n-*Original:* keeps every pause, as on the SNES.\n-*Fast:* skips the black screens after rooms and menus load and the pauses while music loads. Battles start and end sooner.\n~The play clock counts less time with Fast.";
     case R_INSTANT: return r->off ? "Loads new music without pausing the game.\n~Always on when SNES timing is set to Fast."
       : "Loads new music without pausing the game. Scenes that change the music start up to 0.6 seconds sooner.";
@@ -834,6 +844,7 @@ static const char* helpOf(const Row* r, const char** title) {
       : s->padLetters == CT_LETTERS_A_RIGHT ? "Match this to the A button on your controller.\n-*Nintendo:* A is on the right, as on the SNES and the Odin.\n~If A and B are reversed, choose Nintendo (swapped)."
       : "Match this to the A button on your controller.\n-*Xbox:* A is at the bottom.\n~If A and B are reversed, try another layout.";
     case R_STICK: return "Moves your party with the left stick as well as the d-pad.";
+    case R_ERASE: return "Lets you erase a save from the game\xE2\x80\x99s Load screen: point at the save and hold [Select] and [Start] for one second. The game asks first.\n-*Off:* only a second controller can do it, as on the SNES.\n~While this is on, those buttons don\xE2\x80\x99t open this menu when the hand points at a save.";
     case R_RESET: return "Resets all controller and keyboard bindings to their defaults. Other settings are kept.";
     case R_TOUCH: return "Shows an on-screen d-pad and buttons.\n-*On:* they appear when you touch the screen and hide when you use a controller.\n~This menu works by touch either way.";
     case R_TOUCH_OP: return r->off ? "Sets the opacity of the touch controls. Lower is more transparent.\n~Requires Touch controls."

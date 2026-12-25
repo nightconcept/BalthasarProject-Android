@@ -2088,7 +2088,9 @@ int main(int argc, char** argv) {
       if (se && !g_padUsed) { g_padUsed = 1; CtTouchPadReset(); } }
     // The controller's buttons, a press shorter than the frame included (fieldKeyPad reads them). The two buttons that open
     // the menu together are taken out before the game sees them (padmap.h).
-    if (CtPadFrame(hostNowMs(), g_hostInteractive && CtOverlayAvailable())) fm->optionsReq = 1;
+    // On the load list with its one-controller option on, the hand on a save, they are the game's: they ask to erase it.
+    const int eraseList = CtSettingsGet()->eraseOnePad && fm->menuLoaderOn && fm->ldrCur >= 0 && fm->ldrCur < CT_MENU_SAVE_SLOTS;
+    if (CtPadFrame(hostNowMs(), g_hostInteractive && CtOverlayAvailable() && !eraseList)) fm->optionsReq = 1;
     if (CtPadPressed() && !g_padUsed) { g_padUsed = 1; CtTouchPadReset(); }
     // The options overlay (F1): the game stands still -- no tick, no sound -- while the player edits settings.h's options
     // over the last picture; they are saved on close, and the host clock re-anchors so the pause costs no catch-up.

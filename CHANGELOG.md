@@ -52,21 +52,19 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 
 ### Mods
 - Art packs: a pack's scenery costs less than half the time to draw, for the same picture.
-- Art packs: *Export the scenery* (F1, Video) writes the tiles of every place and of the fights to `packs/original`, as
+- Art packs: *Export scenery* (the menu's Video tab, on a computer) writes the tiles of every place and of the fights to `packs/original`, as
   `--art-export-map` does.
 - Fights on the wide screen: with an art pack, a frame of magic costs less than half to draw, for the same picture.
 - "Fill the bottom lines": in a fight, a technique's circle, wave or rainbow goes on down to the window (Fire Whirl, Water,
   Aura Whirl): its last line was repeated, and a circle ended as a column.
 - The frames between, in a fight: a frame with something moving costs half the time to draw, for the same picture. On a fast
   screen the frame rate fell on a critical hit.
-- New: *No sprite limits*. Every figure is drawn whole; the SNES drops pieces of a big enemy or of an effect when a line of the
+- New: *Remove sprite limit* (Video tab). Every figure is drawn whole; the SNES drops pieces of a big enemy or of an effect when a line of the
   screen needs more than 32 sprites or 34 pieces of 8 pixels (Zombor's thigh blinks in the demo, as on the cartridge).
 - The music keeps its voices: the bass in the cathedral's rooms no longer stops when the menu's cursor moves, nor does any song
   lose its bass, its melody or its vibrato to a sound effect. On the console an effect takes two of the song's eight voices, and
   many effects also make the song fall behind (48 ms in 40 seconds, measured in those rooms); the mod's does not. Off by
-  default (F1, *SNES limits*: *The music keeps its voices*).
-- F1's *Sync* tab is now *SNES limits*: *Ignore the SNES's limits* turns on, at once, no loading waits (the free sync), instant
-  music loading, the music that keeps its voices, no sprite limits and the filled bottom lines. Each can still be set alone, and all are off by default.
+  default (*Uninterrupted music*, Audio & timing tab).
 - Fights on the wide screen no longer slow down for a moment each time an animated tile or colour of the
   place changes.
 
@@ -82,7 +80,7 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 
 ### Menu
 - In Config's button editor Start brings the factory's buttons back, as on the cartridge. It did nothing.
-- New option (F1, Controls), off by default: erase a save with one controller. On the screen that loads a game, hold Select and
+- New option (Controls tab), off by default: *Erase saves with one controller*. On the screen that loads a game, hold Select and
   Start for one second and the game asks "Erase old save?", with the hand on No.
 - A second controller is the console's controller 2. The game listens to it in one place, as on the cartridge: on the screen that
   loads a game its Select + Start asks "Erase old save?", and controller 1 answers.
@@ -107,7 +105,8 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 - When the system has no memory left for the game, or a room cannot be loaded, the game says so, writes the details to
   `ct_crash.txt` and stops, with your saves untouched. It closed without a word on entering a room, or crashed. It also no
   longer asks for the map's memory again at each room of another size.
-### Mods
+
+### The Balthasar Menu
 - The Balthasar Menu replaces the F1 options overlay: its own look, in the bronze and crimson of the title screen, made
   for a controller, a touch screen, or a keyboard and mouse. Start + Select opens it (or L3 + R3, your choice; F1, Guide
   and Android's Back still do). The game sees neither button. L + R + Select + Start still restarts the game.
