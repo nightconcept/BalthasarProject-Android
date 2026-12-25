@@ -321,6 +321,8 @@ def main(argv):
     cfg = [cmake, "-S", ROOT, "-B", BUILD, "-G", "Ninja",
            "-DCMAKE_MAKE_PROGRAM=" + ninja, "-DCMAKE_BUILD_TYPE=" + btype,
            "-DCT_DATAFREE=" + ("ON" if datafree else "OFF"),
+           # CT_VERSION=<name>: the version the menu's System tab shows. Passed both ways, as CT_DATAFREE.
+           "-DCT_VERSION=" + (os.environ.get("CT_VERSION") or "dev"),
            # CT_COVERAGE=1: the coverage tree tools/covmap.py builds (CMakeLists.txt). Passed both ways, as CT_DATAFREE.
            "-DCT_COVERAGE=" + ("ON" if os.environ.get("CT_COVERAGE", "") not in ("", "0") else "OFF")]
     request_cmake_sources()

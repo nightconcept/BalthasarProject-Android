@@ -18,6 +18,9 @@
 #endif
 
 // ---- colours: the title screen's bronze and crimson ----
+#ifndef CT_VERSION                                          // the release's name (tools/release/package.py --version)
+#  define CT_VERSION "dev"
+#endif
 #define HEX(h) IM_COL32(((h) >> 16) & 255, ((h) >> 8) & 255, (h) & 255, 255)
 static const ImU32 INK = HEX(0xf7eedd), SOFT = HEX(0xe2d3b6), DIM = HEX(0xb7a588), WHITE = HEX(0xffffff);
 static const ImU32 GOLD = HEX(0xe0a636), GOLDHI = HEX(0xf3c964), GOLDINK = HEX(0x221803), EDGE = HEX(0x7c5b2f);
@@ -300,7 +303,7 @@ enum {                                                     // the rows' ids; 0..
   R_WIDE = 20, R_SCALE, R_ASPECT, R_FILTER, R_EDGES, R_SCENE, R_BOTTOM, R_MOTION, R_RES, R_VSYNC, R_FULL, R_WINDOW, R_BACKEND, R_DRIVER,
   R_BATTLE, R_FIELD, R_VOLUME, R_MUTE, R_SYNC, R_INSTANT, R_DEVICE, R_OPENER, R_LETTERS, R_STICK, R_RESET,
   R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN,
-  R_XP, R_MONEY, R_ART, R_EXPORT, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
+  R_XP, R_MONEY, R_ART, R_EXPORT, R_VERSION, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
 };
 struct Row {
   RowType t; int id; const char* label;
@@ -459,7 +462,7 @@ static void build(void) {
       add(HEAD, 0, "Settings");
       add(BUTTON, R_RESTORE, "Reset all settings");
       add(HEAD, 0, "About");
-      add(INFO, R_PAD, "Controller"); add(INFO, R_DRAWN, "Renderer");
+      add(INFO, R_PAD, "Controller"); add(INFO, R_DRAWN, "Renderer"); add(INFO, R_VERSION, "Version");
   }
 }
 static bool canSelect(const Row* r) { return r->t != HEAD && r->t != INFO; }
@@ -914,7 +917,7 @@ static void drawRow(const Row* r, float x, float y, float w, bool sel, const CtM
   if (r->t == BUTTON) { bar(x, y, w, H, sel); textC(sel ? BOLD : BODY, S, x + w / 2, mid, sel ? GOLDINK : INK, r->label); hit(x, y, w, H, H_PRESS, r->id); return; }
   if (r->t == INFO) {
     text(BODY, S * .9f, x + 4, mid, SOFT, r->label);
-    const char* v = r->id == R_PAD ? (h->padName[0] ? h->padName : "None connected") : h->drawnWith;
+    const char* v = r->id == R_PAD ? (h->padName[0] ? h->padName : "None connected") : r->id == R_VERSION ? CT_VERSION : h->drawnWith;
     char b[64]; snprintf(b, sizeof b, "%.44s", v);
     text(BODY, S * .9f, x + w - 4 - textW(BODY, S * .9f, b), mid, INK, b); line(x, y + H, x + w, y + H, FRAME2, 2); return; }
   const float nw = floorf(w * .55f), vx = x + nw, vw = w - nw;
