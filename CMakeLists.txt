@@ -76,6 +76,8 @@ set(CT_IMGUI_SRC ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}
 
 # CT_DATAFREE=ON: Belthasar loads the generated tables (src/data/*.h) from the player's pack instead of compiling them
 # in (docs/ROM.md). ct.exe and the other tools always compile the real headers.
+set(CT_VERSION "dev" CACHE STRING "the version the menu's System tab shows (tools/release/package.py passes the release's)")
+set_source_files_properties(src/menu_ui.cpp PROPERTIES COMPILE_DEFINITIONS "CT_VERSION=\"${CT_VERSION}\"")   # that file only: a new version rebuilds one
 option(CT_DATAFREE "Belthasar without the generated tables compiled in (loads ct_tables.dat)" OFF)
 
 # ANDROID (docs/ANDROID.md): only the playable host, as the shared library SDL's Java activity loads. The NDK's CMake

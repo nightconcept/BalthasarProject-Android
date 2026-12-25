@@ -30,7 +30,7 @@ android {
         versionName((project.findProperty('ctVersionName') ?: 'dev').toString())
         externalNativeBuild {
             cmake {
-                arguments '-DANDROID_STL=c++_static'
+                arguments '-DANDROID_STL=c++_static', "-DCT_VERSION=${project.findProperty('ctVersionName') ?: 'dev'}".toString()
                 // a phone (arm64) and the x86_64 emulator; add 'armeabi-v7a' for old 32-bit devices
                 abiFilters 'arm64-v8a', 'x86_64'
             }

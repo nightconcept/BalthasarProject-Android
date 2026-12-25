@@ -188,7 +188,7 @@ def main():
         return android(a, ver, out, tree)
 
     say('3/5 the build: the oracle from the shapes, Belthasar data-free')
-    env = dict(os.environ, CT_DATAFREE='1')
+    env = dict(os.environ, CT_DATAFREE='1', CT_VERSION=ver)
     env.pop('CT_BUILD_DIR', None)
     for target in ('ct', 'Belthasar'):                    # (tools/build.py builds one target a call)
         run([sys.executable, 'tools/build.py', target], tree, env=env, quiet=True)

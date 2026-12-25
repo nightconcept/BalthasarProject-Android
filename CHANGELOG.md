@@ -38,6 +38,8 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
 - Battle rewards: XP and money from won battles at 1x, 1.5x, 2x, 3x or 4x, each its own setting (Gameplay tab). Tech
   Points and items stay the same.
 - Widescreen: a room's fog keeps its brightness past the room's edge.
+- The menu's System tab shows the version, under About.
+- Android: opening the game again after quitting it no longer crashes.
 - Android: the menu knows the Retroid Pocket 5 (its drawing, its controller style, its 60 Hz screen), and the app's icon
   is round.
 
