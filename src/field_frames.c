@@ -253,7 +253,7 @@ void fieldFrameMapFill(CtFrameMap* m, const FieldMain* fm) {
     // a fight's (whose wideW stays 256), the extra lines, the frames between.
     static CtSceneLayers layers;
     if (fm->wideW > CAMW || (fm->battlePhase && hostWideW() > CAMW) || hostPicH() > CAMH || hostBetween(fm->pr)) {
-      if (CtFieldSceneLayers(sd, &layers)) { m->layers = &layers; CtMapHdRef(sd, &layers); }
+      if (CtFieldSceneLayers(sd, &layers)) { m->layers = &layers; CtMapHdRef(sd, &layers); fieldBeyondEnd(&layers, &fm->f, m->o2x, m->o2y); }
       fieldFrameEdgeFill(&m->edge, &fm->f, m->layers != NULL);
     }
   }

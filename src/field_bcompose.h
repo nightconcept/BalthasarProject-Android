@@ -8,6 +8,7 @@ void fieldBattleCompose(FieldMain* fm, const CtFrameWindows* fw, Field* fq, cons
 
 // field.c's, used here
 extern int g_bwW, g_bwX, g_bwXc;                  // a fight's wide picture: its width, where the 256 view stands, the middle
+extern int g_bwOff[4];                            // ...and the BG2 / BG3 scroll its sides were drawn at (x, y, x, y)
 extern uint8_t g_bwFb[FIELD_WMAX * CAMH * 3], g_bwPre[FIELD_WMAX * CAMH * 3];   // (Pre: before the brightness)
 extern uint8_t g_bwBand[CAMH];                    // the rows whose wide arena borrows an arena row's scroll
 // The frames between's record of a fight's view (m, 256 wide), as wide as the picture `wide` (w columns, no sprites, before

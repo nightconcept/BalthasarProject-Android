@@ -440,6 +440,9 @@ int fieldTallRows(FieldMain* fm, const CtFrameMap* map, const CtFrameWindows* fw
   const FieldWideExtPic* wext = L ? e->ext : NULL;
   const int det = e->bgX, detL = e->bgL, detR = e->bgR;   // (past a side: the layers scrolling on their own)
   const int detV = CtSettingsGet()->tallEdgeBlack ? 0 : e->bg;
+  // (the layers' scroll: a fight's is the one its sides were drawn at -- the motion record is a fresh one by now)
+  const int o2x = bt ? g_bwOff[0] : fm->mot->o2x, o2y = bt ? g_bwOff[1] : fm->mot->o2y;
+  const int o3x = bt ? g_bwOff[2] : fm->mot->o3x, o3y = bt ? g_bwOff[3] : fm->mot->o3y;
   uint8_t bd[3]; fieldBackdropRgb(bd);
   for (int c = 0; c < 3; c++) bd[c] = (uint8_t)(bright >= 15 ? bd[c] : bright <= 0 ? 0 : bd[c] * bright / 15);
   const int bcvW = map->covW, bcvH = map->covH; const uint8_t* bcvs = bt ? map->cov : NULL;   // (a fight's: the
@@ -461,15 +464,15 @@ int fieldTallRows(FieldMain* fm, const CtFrameMap* map, const CtFrameWindows* fw
       else {
         const int dS = !inY ? detV : ux < wm0 ? detL : detR;
         uint8_t ext[3]; int el = 0;
-        if (wext && inY) el = fieldWideExtPixel(wext, ux, uy, fm->mot->o2x, fm->mot->o2y, !(det & 2), fm->mot->o3x, fm->mot->o3y, !(det & 4), ext);
-        if ((el & 3) && fieldWideExtGlowEnd(wext, ux, uy) && fieldWideExtBg3Px(wext, ux, uy, fm->mot->o3x, fm->mot->o3y, ext))
+        if (wext && inY) el = fieldWideExtPixel(wext, ux, uy, o2x, o2y, !(det & 2), o3x, o3y, !(det & 4), ext);
+        if ((el & 3) && fieldWideExtGlowEnd(wext, ux, uy) && fieldWideExtBg3Px(wext, ux, uy, o3x, o3y, ext))
           el = 16;                                   // (the glow's lowest row: the band's)
-        if (el == 16) { uint8_t u[3]; int b = fieldBeyondPixel(L, dS ? dS : 2, ux, uy, fm->mot->o2x, fm->mot->o2y, fm->mot->o3x, fm->mot->o3y, u);
+        if (el == 16) { uint8_t u[3]; int b = fieldBeyondPixel(L, dS ? dS : 2, ux, uy, o2x, o2y, o3x, o3y, u);
                         fieldWideExtBg3Under(L, b ? u : NULL, b ? b : 2, ext, d); }   // (the margins' BG3 alone: fieldWideExtBg3Under)
         else if (el) { uint8_t b3[3];
-          if (!(det & 4) && fieldWideExtBg3Px(wext, ux, uy, fm->mot->o3x, fm->mot->o3y, b3)) fieldWideExtBg3Under(L, ext, (el & 8) ? 2 : 1, b3, d);
+          if (!(det & 4) && fieldWideExtBg3Px(wext, ux, uy, o3x, o3y, b3)) fieldWideExtBg3Under(L, ext, (el & 8) ? 2 : 1, b3, d);
           else memcpy(d, ext, 3); }
-        else if (dS) fieldBeyondPixel(L, dS, ux, uy, fm->mot->o2x, fm->mot->o2y, fm->mot->o3x, fm->mot->o3y, d);
+        else if (dS) fieldBeyondPixel(L, dS, ux, uy, o2x, o2y, o3x, o3y, d);
         else if (wext && inY && fieldWideExtInCols(wext, ux)) fieldBackdropRgb(d);
         else memset(d, 0, 3);
       }

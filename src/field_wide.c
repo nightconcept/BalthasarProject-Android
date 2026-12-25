@@ -424,6 +424,33 @@ void fieldWideExtBg3Under(const CtSceneLayers* L, const uint8_t* under, int ul, 
 // Bits as the bake's (BL2 2, BL3 4); g_wideBg is this frame's (the field's page, or the fight's saved one).
 int g_wideBg;
 int fieldBeyondLayers(void) { return g_wideBg; }
+// The room's filler for CtSceneBeyondMix: the colour the sub screen's map layers show most often down the room's two edge
+// columns (0D7: a dark teal), black where they show nothing.
+void fieldBeyondEnd(CtSceneLayers* L, const Field* f, int o2x, int o2y) {
+  static const int bitOf[6] = { 4, 2, 1, 2, 1, 4 };
+  static uint16_t n[32768], used[2048]; int nu = 0, best = -1;
+  memset(L->end, 0, 3);
+  const int sub = L->subT & 3 & ~g_wideBg;             // (a self-scrolling BG3 is what stands over it)
+  if (!L->half || !(L->blendEn & g_wideBg) || !sub) return;
+  for (int e = 0; e < 2; e++)
+    for (int y = f->my0; y < f->my1 && nu < 2048; y++) {
+      const int x = e ? f->mx1 - 1 : f->mx0;
+      int k = 0;
+      for (int i = 5; i >= 0; i--) {
+        if (!(sub & bitOf[i]) || !L->rgb[i] || L->w[i] <= 0 || L->h[i] <= 0) continue;
+        const int ox = bitOf[i] == 2 ? o2x : 0, oy = bitOf[i] == 2 ? o2y : 0;
+        const size_t q = (size_t)(((y + oy) % L->h[i] + L->h[i]) % L->h[i]) * L->w[i] + ((x + ox) % L->w[i] + L->w[i]) % L->w[i];
+        if (!L->cov[i][q]) continue;
+        const uint8_t* c = L->rgb[i] + q * 3; k = (c[0] >> 3) << 10 | (c[1] >> 3) << 5 | c[2] >> 3; break;
+      }
+      if (!n[k]) used[nu++] = (uint16_t)k;
+      n[k]++;
+      if (best < 0 || n[k] > n[best]) best = k;
+    }
+  while (nu > 0) n[used[--nu]] = 0;
+  if (best < 0) return;
+  for (int ch = 0; ch < 3; ch++) { int v = (best >> (10 - 5 * ch)) & 31; L->end[ch] = (uint8_t)((v << 3) | (v >> 2)); }
+}
 int fieldBeyondPixel(const CtSceneLayers* L, int det, int mx, int my, int o2x, int o2y, int o3x, int o3y, uint8_t* out) {
   static const int bitOf[6] = { 4, 2, 1, 2, 1, 4 };
   for (int i = 5; i >= 0; i--) {
@@ -432,7 +459,7 @@ int fieldBeyondPixel(const CtSceneLayers* L, int det, int mx, int my, int o2x, i
     int lx = ((fieldStillCol(bitOf[i], mx) + ox) % L->w[i] + L->w[i]) % L->w[i], ly = ((my + oy) % L->h[i] + L->h[i]) % L->h[i];
     size_t q = (size_t)ly * L->w[i] + lx;
     if (!L->cov[i][q]) continue;
-    memcpy(out, L->rgb[i] + q * 3, 3); return bitOf[i];
+    memcpy(out, L->rgb[i] + q * 3, 3); CtSceneBeyondMix(L, det & g_wideBg, bitOf[i], out); return bitOf[i];
   }
   memcpy(out, L->backdrop, 3); return 0;
 }

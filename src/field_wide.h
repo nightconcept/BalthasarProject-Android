@@ -47,5 +47,6 @@ int fieldWideExtBg3Px(const FieldWideExtPic* p, int mx, int my, int o3x, int o3y
 int fieldWideExtGlowEnd(const FieldWideExtPic* p, int mx, int my);
 void fieldWideExtBg3Under(const CtSceneLayers* L, const uint8_t* under, int ul, const uint8_t* bg3, uint8_t* d);
 int fieldBeyondLayers(void);
+void fieldBeyondEnd(CtSceneLayers* L, const Field* f, int o2x, int o2y);
 int fieldBeyondPixel(const CtSceneLayers* L, int det, int mx, int my, int o2x, int o2y, int o3x, int o3y, uint8_t* out);
 #endif
