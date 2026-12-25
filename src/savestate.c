@@ -23,10 +23,11 @@ const char* CtStateFolder(void) {
   return dir;
 }
 static void pathOf(char* out, size_t cap, int slot, const char* tail) {
-  snprintf(out, cap, "%sct_state%d.sav%s", CtStateFolder(), slot + 1, tail);
+  if (slot == CT_STATE_AUTO) snprintf(out, cap, "%sct_state_auto.sav%s", CtStateFolder(), tail);
+  else snprintf(out, cap, "%sct_state%d.sav%s", CtStateFolder(), slot + 1, tail);
 }
 
-static CtStateInfo g_info[CT_STATE_SLOTS];
+static CtStateInfo g_info[CT_STATE_FILES];
 static int g_known;
 
 static int headRead(FILE* f, CtStateInfo* info, uint32_t len[CT_STATE_PARTS]) {
@@ -39,7 +40,7 @@ static int headRead(FILE* f, CtStateInfo* info, uint32_t len[CT_STATE_PARTS]) {
   return info->used != 0;
 }
 void CtStateRefresh(void) {
-  for (int i = 0; i < CT_STATE_SLOTS; i++) {
+  for (int i = 0; i < CT_STATE_FILES; i++) {
     char p[600]; uint32_t len[CT_STATE_PARTS];
     pathOf(p, sizeof p, i, "");
     FILE* f = fopen(p, "rb");
@@ -50,12 +51,12 @@ void CtStateRefresh(void) {
 }
 const CtStateInfo* CtStateSlot(int slot) {
   if (!g_known) CtStateRefresh();
-  return slot >= 0 && slot < CT_STATE_SLOTS && g_info[slot].used ? &g_info[slot] : NULL;
+  return slot >= 0 && slot < CT_STATE_FILES && g_info[slot].used ? &g_info[slot] : NULL;
 }
 
 // Written beside the slot, then put in its place: a write that stops half way leaves the state that was there.
 int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_STATE_PARTS]) {
-  if (slot < 0 || slot >= CT_STATE_SLOTS) return 0;
+  if (slot < 0 || slot >= CT_STATE_FILES) return 0;
   char to[600], tmp[600]; pathOf(to, sizeof to, slot, ""); pathOf(tmp, sizeof tmp, slot, ".new");
   FILE* f = fopen(tmp, "wb");
   if (!f) return 0;
@@ -76,7 +77,7 @@ int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_ST
 }
 int CtStateRead(int slot, CtStateInfo* info, CtStatePart part[CT_STATE_PARTS]) {
   memset(part, 0, CT_STATE_PARTS * sizeof *part);
-  if (slot < 0 || slot >= CT_STATE_SLOTS) return 0;
+  if (slot < 0 || slot >= CT_STATE_FILES) return 0;
   char p[600]; uint32_t len[CT_STATE_PARTS]; pathOf(p, sizeof p, slot, "");
   FILE* f = fopen(p, "rb");
   if (!f) return 0;
@@ -91,7 +92,7 @@ int CtStateRead(int slot, CtStateInfo* info, CtStatePart part[CT_STATE_PARTS]) {
   return ok;
 }
 int CtStateDelete(int slot) {
-  if (slot < 0 || slot >= CT_STATE_SLOTS) return 0;
+  if (slot < 0 || slot >= CT_STATE_FILES) return 0;
   char p[600]; pathOf(p, sizeof p, slot, "");
   int ok = remove(p) == 0;
   CtStateRefresh();

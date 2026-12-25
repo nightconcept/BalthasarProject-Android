@@ -8,7 +8,9 @@
 extern "C" {
 #endif
 
-#define CT_STATE_SLOTS 5
+#define CT_STATE_SLOTS 5                // the player's
+#define CT_STATE_AUTO  CT_STATE_SLOTS   // the autosave's: the player loads and deletes it, only the host saves to it
+#define CT_STATE_FILES (CT_STATE_SLOTS + 1)
 #define CT_STATE_PIC_W 128              // the picture: at most this wide and high, RGB
 #define CT_STATE_PIC_H 112
 
@@ -29,7 +31,7 @@ enum { CT_STATE_RECORD, CT_STATE_ROOM, CT_STATE_SOUND, CT_STATE_PARTS };
 typedef struct CtStatePart { uint8_t* p; uint32_t n; } CtStatePart;
 
 const char* CtStateFolder(void);                                  // "" or a path that ends in a slash
-const CtStateInfo* CtStateSlot(int slot);                         // 0..4; NULL = empty (read once, then kept)
+const CtStateInfo* CtStateSlot(int slot);                         // 0..4 or CT_STATE_AUTO; NULL = empty (read once, then kept)
 void CtStateRefresh(void);                                        // read the files again
 int  CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_STATE_PARTS]);   // 1 = written, whole
 int  CtStateRead(int slot, CtStateInfo* info, CtStatePart part[CT_STATE_PARTS]);                // 1 = read; free() the parts

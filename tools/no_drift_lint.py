@@ -30,6 +30,7 @@ ALLOWED = {
     ('field.c', 'hostCursorUpdate', 'SDL_GetTicks'),
     ('field.c', 'fieldOptionsModal', 'SDL_GetTicks'),          # the F1 overlay's close restarts the cursor's idle time
     ('field_states.c', 'stateSave', 'time'),                  # a save state's date, shown in the menu
+    ('field_states.c', 'autoSave', 'SDL_GetTicks'),           # when the autosave is due (it writes a file, the game's state is only read)
     ('menu_ui.cpp', 'menuNowMs', 'SDL_GetTicks'),             # the paused menu's key repeat and its capture countdown
     ('launcher_ui.cpp', 'saveShot', 'SDL_GetTicks'),           # the launcher's own screen (no game running)
     ('ct_world.c', 'main', 'SDL_GetTicks'),                    # ct_world, the world viewer (its own program)

@@ -304,7 +304,7 @@ enum {                                                     // the rows' ids; 0..
   R_WIDE = 20, R_SCALE, R_ASPECT, R_FILTER, R_EDGES, R_SCENE, R_BOTTOM, R_MOTION, R_RES, R_VSYNC, R_FULL, R_WINDOW, R_BACKEND, R_DRIVER,
   R_BATTLE, R_FIELD, R_VOLUME, R_MUTE, R_SYNC, R_INSTANT, R_DEVICE, R_OPENER, R_LETTERS, R_STICK, R_RESET,
   R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN,
-  R_XP, R_MONEY, R_ART, R_EXPORT, R_VERSION, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
+  R_XP, R_MONEY, R_ART, R_EXPORT, R_VERSION, R_AUTOSAVE, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_FILES
 };
 struct Row {
   RowType t; int id; const char* label;
@@ -455,7 +455,11 @@ static void build(void) {
     case T_STATES: {
       static const char* const sl[CT_STATE_SLOTS] = { "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5" };
       add(HEAD, 0, "Save states");
+      static const int av[5] = { 0, 5, 10, 15, 30 }; static const char* const an[5] = { "Off", "Every 5 minutes", "Every 10 minutes", "Every 15 minutes", "Every 30 minutes" };
+      add(SLOT, R_SLOT + CT_STATE_AUTO, "Autosave");
       for (int i = 0; i < CT_STATE_SLOTS; i++) add(SLOT, R_SLOT + i, sl[i]);
+      add(HEAD, 0, "Autosave");
+      choice(PICK, R_AUTOSAVE, "Save automatically", &s->autoSave, av, an, 5);
       break; }
     default:
       add(HEAD, 0, "Game");
@@ -515,7 +519,7 @@ static void slotAsk(int what) { CtStateAsk(what, g_slot); g_ch |= CT_OVL_CLOSE; 
 // What can be done with a slot now: load (A), save (X), delete (Y). Each asks first, but a save to an empty slot.
 enum { DO_LOAD, DO_SAVE, DO_DELETE };
 static bool slotCan(int slot, int what) {
-  return what == DO_SAVE ? CtStateAllowed(CT_STATE_SAVE) != 0 : CtStateSlot(slot) && (what == DO_DELETE || CtStateAllowed(CT_STATE_LOAD)); }
+  return what == DO_SAVE ? slot != CT_STATE_AUTO && CtStateAllowed(CT_STATE_SAVE) != 0 : CtStateSlot(slot) && (what == DO_DELETE || CtStateAllowed(CT_STATE_LOAD)); }
 static void slotDo(int slot, int what) {
   if (!slotCan(slot, what)) return;
   g_slot = slot;
@@ -809,6 +813,7 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_XP: return "Multiplies the XP you get for winning a battle. Tech Points stay the same.\n~Party members who aren\xE2\x80\x99t in the battle get their usual share of the higher amount.";
     case R_MONEY: return "Multiplies the money you get for winning a battle. Money from chests and sales stays the same.";
     case R_VOLUME: return "Sets the volume of music and sound effects.";
+    case R_AUTOSAVE: return "Saves to the Autosave slot while you control your party. Your five slots are never touched.";
     case R_MUTE: return "Turns off all sound.";
     case R_SYNC: return "Sets whether to keep the SNES\xE2\x80\x99s loading pauses.\n-*Original:* keeps every pause, as on the SNES.\n-*Fast:* skips the black screens after rooms and menus load and the pauses while music loads. Battles start and end sooner.\n~The play clock counts less time with Fast.";
     case R_INSTANT: return r->off ? "Loads new music without pausing the game.\n~Always on when SNES timing is set to Fast."
@@ -851,10 +856,12 @@ static const char* helpOf(const Row* r, const char** title) {
   static char b[400];
   const bool save = CtStateAllowed(CT_STATE_SAVE), load = CtStateAllowed(CT_STATE_LOAD);
   static const char* const when = "~You can save while you control your party, but not in battle, in game menus or during scenes.";
+  const bool own = r->id - R_SLOT == CT_STATE_AUTO;        // the autosave's: the player doesn't save to it
   const CtStateInfo* i = CtStateSlot(r->id - R_SLOT);
+  if (!i && own) return CtSettingsGet()->autoSave > 0 ? "Empty. The game saves here on its own as you play." : "Empty. Turn on Save automatically to use it.";
   if (!i) return save ? "Empty. Press [save] to save your exact place here.\n~Save states are separate from the game\xE2\x80\x99s own save files." : (snprintf(b, sizeof b, "Empty.\n%s", when), b);
   snprintf(b, sizeof b, "%s\n-%s\n-Level %d, %d:%02d played, %u G\n%s", i->chapter, i->era, i->level, i->hours, i->minutes, (unsigned)i->gold,
-           save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
+           own && load ? "~The game saves here on its own as you play." : save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
   return b;
 }
 static void slotTime(const CtStateInfo* i, char* b, size_t n) {
@@ -1094,11 +1101,12 @@ static void dialog(void) {
   } else if ((g_mode == M_LOAD || g_mode == M_OVER) && CtStateSlot(g_slot)) {
     const CtStateInfo* s = CtStateSlot(g_slot); const bool load = g_mode == M_LOAD;
     slotTime(s, when, sizeof when);
-    snprintf(title, sizeof title, load ? "Load slot %d?" : "Save over slot %d?", g_slot + 1);
+    if (g_slot == CT_STATE_AUTO) snprintf(title, sizeof title, "Load the autosave?");
+    else snprintf(title, sizeof title, load ? "Load slot %d?" : "Save over slot %d?", g_slot + 1);
     snprintf(textB, sizeof textB, load ? "%s, saved %s. Progress since your last save will be lost." : "%s, saved %s, will be replaced.", s->chapter, when);
     snprintf(l[0], sizeof l[0], load ? "Load" : "Save over"); snprintf(l[1], sizeof l[1], "Cancel");
   } else if (g_mode == M_DELETE) {
-    snprintf(title, sizeof title, "Delete slot %d?", g_slot + 1); snprintf(textB, sizeof textB, "This save state can\xE2\x80\x99t be recovered.");
+    if (g_slot == CT_STATE_AUTO) snprintf(title, sizeof title, "Delete the autosave?"); else snprintf(title, sizeof title, "Delete slot %d?", g_slot + 1); snprintf(textB, sizeof textB, "This save state can\xE2\x80\x99t be recovered.");
     snprintf(l[0], sizeof l[0], "Delete"); snprintf(l[1], sizeof l[1], "Cancel");
   } else {
     snprintf(title, sizeof title, "Reset all settings?"); snprintf(textB, sizeof textB, "All settings and controls return to their defaults. Your saves are kept.");

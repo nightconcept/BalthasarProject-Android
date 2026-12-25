@@ -92,6 +92,7 @@ typedef struct CtSettings {
   int fieldSpeed;               // everywhere else
   // what a won fight pays (a mod), in percent of the cartridge's: 100 (the default) .. 400
   int xpRate, moneyRate;
+  int autoSave;                 // minutes between autosaves (a mod: field_states.c), 0 = off
 } CtSettings;
 
 CtSettings* CtSettingsGet(void);                 // the live options (defaults until CtSettingsLoad)
