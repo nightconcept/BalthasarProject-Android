@@ -90,6 +90,8 @@ typedef struct CtSettings {
   // the game speed (a mod, speed.h), in percent: 100 (the default) .. 400; the menus and the race stay at 100
   int battleSpeed;              // in a fight
   int fieldSpeed;               // everywhere else
+  // what a won fight pays (a mod), in percent of the cartridge's: 100 (the default) .. 400
+  int xpRate, moneyRate;
 } CtSettings;
 
 CtSettings* CtSettingsGet(void);                 // the live options (defaults until CtSettingsLoad)

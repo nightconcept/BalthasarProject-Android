@@ -58,6 +58,7 @@ void CtSettingsDefaults(CtSettings* s) {
   s->sync = CT_SYNC_FRAME_PERFECT;
   s->instantUploads = 0;
   s->battleSpeed = s->fieldSpeed = 100;
+  s->xpRate = s->moneyRate = 100;
 }
 
 CtSettings* CtSettingsGet(void) {
@@ -145,6 +146,9 @@ static void setKey(CtSettings* s, const char* sec, const char* key, const char* 
     else if (!strcmp(key, "instant_sound_uploads")) s->instantUploads = iv != 0;
     else if (!strcmp(key, "battle_speed")) s->battleSpeed = CtSpeedClamp(iv);
     else if (!strcmp(key, "field_speed")) s->fieldSpeed = CtSpeedClamp(iv);
+  } else if (!strcmp(sec, "battle_rewards")) {        // (the speeds' steps: 1x, 1.5x, 2x, 3x, 4x)
+    if (!strcmp(key, "xp")) s->xpRate = CtSpeedClamp(iv);
+    else if (!strcmp(key, "money")) s->moneyRate = CtSpeedClamp(iv);
   }
 }
 
@@ -209,6 +213,7 @@ int CtSettingsSave(void) {
   fprintf(f, "\n[touch]\nvirtual_pad=%d\nopacity=%d\nsize=%d\n", s->touchPad, s->touchOpacity, s->touchScale);
   fprintf(f, "\n[timing]\nsync=%s\ninstant_sound_uploads=%d\nbattle_speed=%d\nfield_speed=%d\n", s->sync == CT_SYNC_FREE ? "free" : "frame_perfect",
           s->instantUploads, s->battleSpeed, s->fieldSpeed);
+  fprintf(f, "\n[battle_rewards]\nxp=%d\nmoney=%d\n", s->xpRate, s->moneyRate);
   fclose(f);
   return 1;
 }

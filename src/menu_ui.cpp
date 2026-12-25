@@ -4,11 +4,16 @@
 #include "menu_fonts.h"
 #include "overlay.h"
 #include "padmap.h"
+#include "savestate.h"
 #include "settings.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 
 // ---- colours: the title screen's bronze and crimson ----
 #define HEX(h) IM_COL32(((h) >> 16) & 255, ((h) >> 8) & 255, (h) & 255, 255)
@@ -28,14 +33,30 @@ static void viewSet(float dw, float dh) {
   V.W = dw / V.u; V.H = dh / V.u;
 }
 static ImDrawList* D;
-// The Odin's form: its drawing, its words, no window settings. CT_MENU_ODIN=1 (a check) shows it on a computer.
-static bool odinForm(void) {
+// The handheld the menu is shown on: its drawing, its words, no window settings. Android asks the device for its model
+// (one it does not know gets the Odin's). CT_MENU_DEVICE=odin|rp5 (a check) shows it on a computer.
+enum { DEV_NONE, DEV_ODIN, DEV_RP5 };
+static int handheld(void) {
+  static int dev = -1;
+  if (dev < 0) {
 #ifdef __ANDROID__
-  return true;
+    char m[PROP_VALUE_MAX] = "";
+    __system_property_get("ro.product.model", m);
+    dev = strstr(m, "Retroid Pocket 5") ? DEV_RP5 : DEV_ODIN;
 #else
-  static int on = -1;
-  if (on < 0) { const char* e = getenv("CT_MENU_ODIN"); on = e && *e == '1'; }
-  return on != 0;
+    const char* e = getenv("CT_MENU_DEVICE");
+    dev = !e ? DEV_NONE : !strcmp(e, "odin") ? DEV_ODIN : !strcmp(e, "rp5") ? DEV_RP5 : DEV_NONE;
+#endif
+  }
+  return dev;
+}
+static bool handheldForm(void) { return handheld() != DEV_NONE; }
+static bool screen60(void) {                               // the frames between need a faster screen (field.c hostInterp)
+#ifdef __ANDROID__
+  SDL_DisplayMode m;
+  return SDL_GetCurrentDisplayMode(0, &m) == 0 && m.refresh_rate > 0 && m.refresh_rate <= 61;
+#else
+  return handheld() == DEV_RP5;
 #endif
 }
 static ImVec2 P(float x, float y) { return ImVec2(x * V.u, y * V.u); }
@@ -176,11 +197,32 @@ static void motif(void) {                                  // the clock behind t
   line(x, y, x - 130, y - 300, c, 14); line(x, y, x - 190, y - 90, c, 14);
   gear(x, y, 120, 14, g);
 }
-// The AYN Odin 3 from the front, 224.8 x 87.5 mm in tenths, the buttons in `lit` (codes) in gold. `w` wide.
-static void odin(float X, float Y, float w, uint32_t lit) {
-  const float k = w / 2300;
+// A handheld from the front, in tenths of a millimetre from the body's top left corner.
+struct Shape {
+  float span, ox;                                          // the drawing's width and its left margin
+  float w, h, r, scr[4];                                   // the body and its corners; the screen's x, y, w, h
+  float l1x, l2x, r1x, r2x;                                // the shoulders
+  float dpad[2], dpadWell, stickL[2], stickR[2], face[2], faceWell, faceOff, faceR;
+  float sel[2], sta[2], ssW, ssH, ssR;                     // Select and Start: centres, size, corners
+  float dot[2][2], dotR;                                   // the two buttons the game does not use
+  bool pills;                                              // ...each in a pill with a speaker slot (the Pocket 5)
+};
+static const Shape ODIN = {                                // the AYN Odin 3, 224.8 x 87.5 mm
+  2300, 26, 2248, 875, 260, { 460, 64, 1328, 747 }, 40, 60, 1778, 1798,
+  { 225, 590 }, 122, { 225, 262 }, { 2023, 590 }, { 2023, 262 }, 150, 92, 52,
+  { 394, 102 }, { 1854, 102 }, 68, 56, 14, { { 390, 772 }, { 1858, 772 } }, 30, false };
+static const Shape RP5 = {                                 // the Retroid Pocket 5, 199.2 x 78.5 mm
+  2044, 26, 1992, 785, 330, { 387, 50, 1218, 685 }, 90, 110, 1472, 1492,
+  { 168, 232 }, 122, { 193, 501 }, { 1808, 501 }, { 1830, 236 }, 138, 86, 47,
+  { 280, 82 }, { 1720, 82 }, 48, 48, 24, { { 272, 668 }, { 1724, 668 } }, 24, true };
+// ...with the buttons in `lit` (codes) in gold, `w` wide.
+static const Shape& shape(void) { return handheld() == DEV_RP5 ? RP5 : ODIN; }
+static float handheldHigh(float w) { return w * (handheld() == DEV_RP5 ? 1005.f / 2044.f : 1100.f / 2300.f); }
+static void drawHandheld(float X, float Y, float w, uint32_t lit) {
+  const Shape& s = shape();
+  const float k = w / s.span;
   const ImU32 body = HEX(0x3b261a), rim = HEX(0xaf8744);
-  #define OX(a) (X + ((a) + 26) * k)
+  #define OX(a) (X + ((a) + s.ox) * k)
   #define OY(b) (Y + ((b) + 190) * k)
   auto on = [&](int c) { return ((lit >> c) & 1) != 0; };
   auto box = [&](int c, float x, float y, float bw, float bh, float r, const char* t) {
@@ -190,23 +232,32 @@ static void odin(float X, float Y, float w, uint32_t lit) {
   auto knob = [&](int c, float x, float y, float r, const char* t) {
     const bool l = on(c);
     disc(OX(x), OY(y), r * k, l ? GOLDHI : body); ring(OX(x), OY(y), r * k, l ? WHITE : rim, l ? 3.2f : 1.7f);
-    if (t) textC(BOLD, 70 * k, OX(x), OY(y), l ? GOLDINK : INK, t); };
+    if (t) textC(BOLD, (s.faceR + 18) * k, OX(x), OY(y), l ? GOLDINK : INK, t); };
   auto well = [&](float x, float y, float r) { disc(OX(x), OY(y), r * k, DARK); ring(OX(x), OY(y), r * k, rim, 1.7f); };
-  box(CT_PAD_L2, 60, -180, 390, 100, 36, "L2"); box(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 40, -88, 430, 110, 36, "L1");
-  box(CT_PAD_R2, 1798, -180, 390, 100, 36, "R2"); box(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 1778, -88, 430, 110, 36, "R1");
-  rect(OX(0), OY(0), 2248 * k, 875 * k, HEX(0x241510), 260 * k); edge(OX(0), OY(0), 2248 * k, 875 * k, FRAME, 2.6f, 260 * k);
-  rect(OX(460), OY(64), 1328 * k, 747 * k, HEX(0x0e0706)); edge(OX(460), OY(64), 1328 * k, 747 * k, FRAME2, 2);
-  well(225, 262, 118); knob(SDL_CONTROLLER_BUTTON_LEFTSTICK, 225, 262, 80, NULL);
-  well(2023, 590, 118); knob(SDL_CONTROLLER_BUTTON_RIGHTSTICK, 2023, 590, 80, NULL);
-  well(225, 590, 122);
-  box(SDL_CONTROLLER_BUTTON_DPAD_UP, 192, 484, 66, 80, 10, NULL); box(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 192, 616, 66, 80, 10, NULL);
-  box(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 119, 557, 80, 66, 10, NULL); box(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 251, 557, 80, 66, 10, NULL);
-  well(2023, 262, 150);
-  knob(SDL_CONTROLLER_BUTTON_Y, 2023, 170, 52, CtPadLabel(SDL_CONTROLLER_BUTTON_Y)); knob(SDL_CONTROLLER_BUTTON_B, 2115, 262, 52, CtPadLabel(SDL_CONTROLLER_BUTTON_B));
-  knob(SDL_CONTROLLER_BUTTON_A, 2023, 354, 52, CtPadLabel(SDL_CONTROLLER_BUTTON_A)); knob(SDL_CONTROLLER_BUTTON_X, 1931, 262, 52, CtPadLabel(SDL_CONTROLLER_BUTTON_X));
-  box(SDL_CONTROLLER_BUTTON_BACK, 360, 74, 68, 56, 14, NULL); box(SDL_CONTROLLER_BUTTON_START, 1820, 74, 68, 56, 14, NULL);
-  disc(OX(390), OY(772), 30 * k, body); ring(OX(390), OY(772), 30 * k, rim, 1.7f);
-  disc(OX(1858), OY(772), 30 * k, body); ring(OX(1858), OY(772), 30 * k, rim, 1.7f);
+  auto face = [&](int c, float x, float y) { knob(c, s.face[0] + x * s.faceOff, s.face[1] + y * s.faceOff, s.faceR, CtPadLabel(c)); };
+  box(CT_PAD_L2, s.l2x, -180, 390, 100, 36, "L2"); box(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, s.l1x, -88, 430, 110, 36, "L1");
+  box(CT_PAD_R2, s.r2x, -180, 390, 100, 36, "R2"); box(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, s.r1x, -88, 430, 110, 36, "R1");
+  rect(OX(0), OY(0), s.w * k, s.h * k, HEX(0x241510), s.r * k); edge(OX(0), OY(0), s.w * k, s.h * k, FRAME, 2.6f, s.r * k);
+  rect(OX(s.scr[0]), OY(s.scr[1]), s.scr[2] * k, s.scr[3] * k, HEX(0x0e0706)); edge(OX(s.scr[0]), OY(s.scr[1]), s.scr[2] * k, s.scr[3] * k, FRAME2, 2);
+  well(s.stickL[0], s.stickL[1], 118); knob(SDL_CONTROLLER_BUTTON_LEFTSTICK, s.stickL[0], s.stickL[1], 80, NULL);
+  well(s.stickR[0], s.stickR[1], 118); knob(SDL_CONTROLLER_BUTTON_RIGHTSTICK, s.stickR[0], s.stickR[1], 80, NULL);
+  const float dx = s.dpad[0], dy = s.dpad[1];
+  well(dx, dy, s.dpadWell);
+  box(SDL_CONTROLLER_BUTTON_DPAD_UP, dx - 33, dy - 106, 66, 80, 10, NULL); box(SDL_CONTROLLER_BUTTON_DPAD_DOWN, dx - 33, dy + 26, 66, 80, 10, NULL);
+  box(SDL_CONTROLLER_BUTTON_DPAD_LEFT, dx - 106, dy - 33, 80, 66, 10, NULL); box(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, dx + 26, dy - 33, 80, 66, 10, NULL);
+  well(s.face[0], s.face[1], s.faceWell);
+  face(SDL_CONTROLLER_BUTTON_Y, 0, -1); face(SDL_CONTROLLER_BUTTON_B, 1, 0); face(SDL_CONTROLLER_BUTTON_A, 0, 1); face(SDL_CONTROLLER_BUTTON_X, -1, 0);
+  box(SDL_CONTROLLER_BUTTON_BACK, s.sel[0] - s.ssW / 2, s.sel[1] - s.ssH / 2, s.ssW, s.ssH, s.ssR, NULL);
+  box(SDL_CONTROLLER_BUTTON_START, s.sta[0] - s.ssW / 2, s.sta[1] - s.ssH / 2, s.ssW, s.ssH, s.ssR, NULL);
+  for (int i = 0; i < 2; i++) {
+    const float x = s.dot[i][0], y = s.dot[i][1], in = i ? 1.f : -1.f;   // (the slot is on the outer side)
+    if (s.pills) {
+      const float x0 = i ? x - 32 : x - 164;
+      edge(OX(x0), OY(y - 32), 196 * k, 64 * k, rim, 1.2f, 32 * k);
+      rect(OX(x + in * 90 - 46), OY(y - 12), 92 * k, 24 * k, HEX(0x0e0706), 12 * k);
+    }
+    disc(OX(x), OY(y), s.dotR * k, body); ring(OX(x), OY(y), s.dotR * k, rim, 1.7f);
+  }
   #undef OX
   #undef OY
 }
@@ -239,14 +290,15 @@ static void padPlace(float w, float h, float k, float* x, float* y) {   // the b
 }
 
 // ---- the rows ----
-enum { T_VIDEO, T_SPEED, T_AUDIO, T_CONTROLS, T_SCREEN, T_SYSTEM, TABS };
-static const char* const TAB_NAME[TABS] = { "Video", "Speed", "Audio & timing", "Controls", "Overlays", "System" };
-enum RowType { HEAD, SEG, PICK, SLIDE, BIND, BUTTON, INFO };
+enum { T_VIDEO, T_GAME, T_AUDIO, T_CONTROLS, T_SCREEN, T_STATES, T_SYSTEM, TABS };
+static const char* const TAB_NAME[TABS] = { "Video", "Gameplay", "Audio & timing", "Controls", "Overlays", "Save states", "System" };
+enum RowType { HEAD, SEG, PICK, SLIDE, BIND, BUTTON, INFO, SLOT };
 enum {                                                     // the rows' ids; 0..13 = the bindings
   R_SLOWER = CT_BTN_COUNT, R_FASTER, BINDS,
   R_WIDE = 20, R_SCALE, R_ASPECT, R_FILTER, R_EDGES, R_SCENE, R_BOTTOM, R_MOTION, R_RES, R_VSYNC, R_FULL, R_WINDOW, R_BACKEND, R_DRIVER,
   R_BATTLE, R_FIELD, R_VOLUME, R_MUTE, R_SYNC, R_INSTANT, R_DEVICE, R_OPENER, R_LETTERS, R_STICK, R_RESET,
-  R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN
+  R_TOUCH, R_TOUCH_OP, R_TOUCH_SIZE, R_SHOW, R_POS, R_SIZE, R_OPACITY, R_BACK, R_RESTORE, R_QUIT, R_PAD, R_DRAWN,
+  R_XP, R_MONEY, R_SLOT, R_SLOT_END = R_SLOT + CT_STATE_SLOTS
 };
 struct Row {
   RowType t; int id; const char* label;
@@ -307,11 +359,11 @@ static void build(void) {
       onoff(R_SCENE, "Widescreen scene fixes", &s->sceneAdjust)->off = s->widescreen == CT_WIDE_OFF;
       onoff(R_BOTTOM, "Remove bottom black bar", &s->fillBottomLines);
       add(HEAD, 0, "Rendering");
-      onoff(R_MOTION, "Frame interpolation", &s->interpolate);
+      onoff(R_MOTION, "Frame interpolation", &s->interpolate)->off = handheldForm() && s->vsync && screen60();
       choice(SEG, R_RES, "Internal resolution", &s->renderScale, rv, rn, 4);
       onoff(R_VSYNC, "VSync", &s->vsync, CT_OVL_VIDEO);
 #if !defined(__ANDROID__) && !defined(__SWITCH__)          // (there the window is the screen, and OpenGL ES the only way)
-      if (odinForm()) break;
+      if (handheldForm()) break;
       static const int zv[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }; static const char* const zn[8] = { "1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x" };
       static const char* const bn[3] = { "SDL", "OpenGL", "Vulkan" };
       add(HEAD, 0, "Window");
@@ -322,11 +374,14 @@ static void build(void) {
       choice(PICK, R_DRIVER, "SDL driver", &g_drv, NULL, g_drvName, g_drvN, CT_OVL_RESTART)->off = s->backend != 0;
 #endif
       break; }
-    case T_SPEED: {
+    case T_GAME: {
       static const int v[5] = { 100, 150, 200, 300, 400 }; static const char* const n[5] = { "1x", "1.5x", "2x", "3x", "4x" };
       add(HEAD, 0, "Game speed");
       choice(SEG, R_BATTLE, "Battle speed", &s->battleSpeed, v, n, 5);
       choice(SEG, R_FIELD, "Field speed", &s->fieldSpeed, v, n, 5);
+      add(HEAD, 0, "Battle rewards");
+      choice(SEG, R_XP, "XP", &s->xpRate, v, n, 5);
+      choice(SEG, R_MONEY, "Money", &s->moneyRate, v, n, 5);
       add(HEAD, 0, "Speed controls");
       add(BIND, R_SLOWER, "Speed down"); add(BIND, R_FASTER, "Speed up");
       break; }
@@ -369,6 +424,11 @@ static void build(void) {
       choice(PICK, R_POS, "Position", &s->showPadPos, NULL, pn, 4)->off = !s->showPad;
       slide(R_SIZE, "Size", &s->showPadSize, sz)->off = !s->showPad;
       slide(R_OPACITY, "Opacity", &s->showPadOpacity, sop)->off = !s->showPad;
+      break; }
+    case T_STATES: {
+      static const char* const sl[CT_STATE_SLOTS] = { "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5" };
+      add(HEAD, 0, "Save states");
+      for (int i = 0; i < CT_STATE_SLOTS; i++) add(SLOT, R_SLOT + i, sl[i]);
       break; }
     default:
       add(HEAD, 0, "Game");
@@ -419,10 +479,22 @@ static const char* bindName(int id) { return id == R_SLOWER ? "Speed down" : id 
 static Uint32 menuNowMs(void) {
   return SDL_GetTicks();
 }
-enum { M_PAGE, M_CAPTURE, M_CONFLICT, M_QUIT, M_RESTORE };
+enum { M_PAGE, M_CAPTURE, M_CONFLICT, M_QUIT, M_RESTORE, M_SLOT, M_DELETE };
 static int g_mode, g_choice;                               // a dialog's selected answer
 static int g_capId, g_capCode, g_capOther; static Uint32 g_capEnd; static uint32_t g_capPrev;
 #define CAPTURE_MS 5000
+static int g_slot, g_slotDo[4], g_slotN;                   // the slot a dialog is about, and its answers
+enum { DO_LOAD, DO_SAVE, DO_DELETE, DO_NOTHING };
+static void slotAsk(int what) { CtStateAsk(what, g_slot); g_ch |= CT_OVL_CLOSE; }   // (the host does it once the menu is closed)
+static void slotOpen(int slot) {
+  g_slot = slot;
+  if (!CtStateSlot(slot)) { if (CtStateAllowed(CT_STATE_SAVE)) slotAsk(CT_STATE_SAVE); return; }
+  g_slotN = 0;
+  if (CtStateAllowed(CT_STATE_LOAD)) g_slotDo[g_slotN++] = DO_LOAD;
+  if (CtStateAllowed(CT_STATE_SAVE)) g_slotDo[g_slotN++] = DO_SAVE;
+  g_slotDo[g_slotN++] = DO_DELETE; g_slotDo[g_slotN++] = DO_NOTHING;
+  g_mode = M_SLOT; g_choice = g_slotN > 2 ? 0 : 1;
+}
 
 static void setRow(Row* r, int i) {
   const int v = r->vals ? r->vals[i] : i;
@@ -458,6 +530,7 @@ static void press(Row* r) {
   CtSettings* s = CtSettingsGet();
   switch (r->t) {
     case SEG: case PICK: step(r, 1, true); break;
+    case SLOT: slotOpen(r->id - R_SLOT); break;
     case BIND: g_mode = M_CAPTURE; g_capId = r->id; g_capEnd = menuNowMs() + CAPTURE_MS; g_capPrev = CtPadLive(); break;
     case BUTTON:
       if (r->id == R_BACK) g_ch |= CT_OVL_CLOSE;
@@ -473,13 +546,20 @@ static void press(Row* r) {
     default: break;
   }
 }
-static int answers(void) { return g_mode == M_PAGE || g_mode == M_CAPTURE ? 0 : 2; }
+static int answers(void) { return g_mode == M_PAGE || g_mode == M_CAPTURE ? 0 : g_mode == M_SLOT ? g_slotN : 2; }
 static void answer(int k) {
   const int m = g_mode;
   g_mode = M_PAGE;
+  if (m == M_SLOT) {
+    if (g_slotDo[k] == DO_LOAD) slotAsk(CT_STATE_LOAD);
+    else if (g_slotDo[k] == DO_SAVE) slotAsk(CT_STATE_SAVE);
+    else if (g_slotDo[k] == DO_DELETE) { g_mode = M_DELETE; g_choice = 1; }
+    return;
+  }
   if (k != 0) return;                                      // the second answer always changes nothing
   if (m == M_CONFLICT) bindSwap();
   else if (m == M_QUIT) g_ch |= CT_OVL_QUIT;
+  else if (m == M_DELETE) CtStateDelete(g_slot);
   else if (m == M_RESTORE) { CtSettingsDefaults(CtSettingsGet()); g_ch |= CT_OVL_VIDEO; }
 }
 
@@ -488,7 +568,7 @@ static void toTab(int t) { g_tab = (t + TABS) % TABS; g_follow = true; build(); 
 static void act(int a) {
   if (g_mode == M_CAPTURE) { if (a == A_BACK) g_mode = M_PAGE; return; }
   if (answers()) {
-    if (a == A_UP || a == A_DOWN) g_choice = (g_choice + 1) % answers();
+    if (a == A_UP || a == A_DOWN) g_choice = (g_choice + (a == A_UP ? answers() - 1 : 1)) % answers();
     else if (a == A_OK) answer(g_choice);
     else if (a == A_BACK) g_mode = M_PAGE;
     return;
@@ -545,8 +625,9 @@ static void tap(const Hit* q) {
 
 void CtMenuOpened(void) {
   g_mode = M_PAGE; g_ch = 0; g_ptr.down = false; g_follow = true;
+  CtStateRefresh();
   g_dirHeld = -2;                                          // (a direction held from before the menu does not move it)
-  if (!odinForm()) g_keyboard = true;
+  if (!handheldForm()) g_keyboard = true;
 }
 void CtMenuSelectTab(int t) { if (t != g_tab) toTab(t); }
 
@@ -668,7 +749,8 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_SCENE: return r->off ? "Fixes scenes that look wrong in widescreen.\n~Requires Widescreen."
       : "Fixes scenes that look wrong in widescreen, such as one that shows three moons instead of one.";
     case R_BOTTOM: return "Shows the bottom 13 lines of the picture, which the SNES leaves black in the field and in battle. Text boxes move down to match.";
-    case R_MOTION: return odinForm() ? "Adds in-between frames for smoother movement on the Odin\xE2\x80\x99s 120 Hz screen. The game still runs at 60 FPS.\n-*On:* adds one frame (about 16 ms) of input lag.\n~Not used while the game speed is above 1x."
+    case R_MOTION: return r->off ? "Adds in-between frames for smoother movement on screens above 60 Hz.\n~Not used here: this screen runs at 60 Hz."
+      : handheld() == DEV_ODIN && !screen60() ? "Adds in-between frames for smoother movement on the Odin\xE2\x80\x99s 120 Hz screen. The game still runs at 60 FPS.\n-*On:* adds one frame (about 16 ms) of input lag.\n~Not used while the game speed is above 1x."
       : "Adds in-between frames for smoother movement on screens above 60 Hz. The game still runs at 60 FPS.\n-*On:* adds one frame (about 16 ms) of input lag.\n~Not used while the game speed is above 1x.";
     case R_RES: return "Renders the field at a higher resolution so characters and the camera move more smoothly. Higher values use more power.\n~Frame interpolation uses 4x when this is set to 1x.";
     case R_VSYNC: return "Syncs frames to the screen\xE2\x80\x99s refresh rate to prevent tearing.\n-*Off:* less input lag, but the picture can tear.";
@@ -680,6 +762,8 @@ static const char* helpOf(const Row* r, const char** title) {
       : "Sets the graphics driver SDL uses. Automatic works for most computers.\n~Applies after a restart.";
     case R_BATTLE: return "Sets the game speed in battle. [slow] and [fast] also change it during a battle.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.\n~Separate from the game\xE2\x80\x99s Battle Speed setting.";
     case R_FIELD: return "Sets the game speed outside battle, including cutscenes and the world map. [slow] and [fast] also change it while you play.\n-*Above 1x:* music and sound effects speed up without changing pitch, and the play clock runs faster.\n~Menus, shops and the motorcycle race stay at 1x.";
+    case R_XP: return "Multiplies the XP you get for winning a battle. Tech Points stay the same.\n~Party members who aren\xE2\x80\x99t in the battle get their usual share of the higher amount.";
+    case R_MONEY: return "Multiplies the money you get for winning a battle. Money from chests and sales stays the same.";
     case R_VOLUME: return "Sets the volume of music and sound effects.";
     case R_MUTE: return "Turns off all sound.";
     case R_SYNC: return "Sets whether to keep the SNES\xE2\x80\x99s loading pauses.\n-*Original:* keeps every pause, as on the SNES.\n-*Fast:* skips the black screens after rooms and menus load and the pauses while music loads. Battles start and end sooner.\n~The play clock counts less time with Fast.";
@@ -688,11 +772,16 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_DEVICE: return "Sets which controls are shown below, controller or keyboard.";
     case R_OPENER:
       if (s->menuCombo == CT_MENU_STICKS)
-        return odinForm() ? "Press [L3] and [R3] together (click both sticks) to open this menu.\n~Other choice: [Start] + [Select]. The Back button always opens it too."
+        return handheldForm() ? "Press [L3] and [R3] together (click both sticks) to open this menu.\n~Other choice: [Start] + [Select]. The Back button always opens it too."
                           : "Press [L3] and [R3] together (click both sticks) to open this menu.\n~Other choice: [Start] + [Select]. F1 always opens it too.";
-      return odinForm() ? "Press [Start] and [Select] together to open this menu. Each button still works in the game on its own.\n~Other choice: [L3] + [R3]. The Back button always opens it too."
+      return handheldForm() ? "Press [Start] and [Select] together to open this menu. Each button still works in the game on its own.\n~Other choice: [L3] + [R3]. The Back button always opens it too."
                         : "Press [Start] and [Select] together to open this menu. Each button still works in the game on its own.\n~Other choice: [L3] + [R3]. F1 always opens it too.";
-    case R_LETTERS: return s->padLetters == CT_LETTERS_SWAPPED ? "Match this to the A button on your controller.\n-*Nintendo (swapped):* A is on the right, but the controller reports it as B. Use this with the Odin\xE2\x80\x99s Xbox controller style.\n~If A and B are reversed, try another layout."
+    case R_LETTERS:
+      if (handheld() == DEV_RP5 && s->padLetters != CT_LETTERS_A_BOTTOM)
+        return s->padLetters == CT_LETTERS_SWAPPED
+          ? "Match this to Controller style in the Retroid\xE2\x80\x99s settings.\n-*Nintendo (swapped):* for the Xbox controller style.\n~If A and B are reversed, choose Nintendo."
+          : "Match this to Controller style in the Retroid\xE2\x80\x99s settings.\n-*Nintendo:* for the Retro controller style.\n~If A and B are reversed, choose Nintendo (swapped).";
+      return s->padLetters == CT_LETTERS_SWAPPED ? "Match this to the A button on your controller.\n-*Nintendo (swapped):* A is on the right, but the controller reports it as B. Use this with the Odin\xE2\x80\x99s Xbox controller style.\n~If A and B are reversed, try another layout."
       : s->padLetters == CT_LETTERS_A_RIGHT ? "Match this to the A button on your controller.\n-*Nintendo:* A is on the right, as on the SNES and the Odin.\n~If A and B are reversed, choose Nintendo (swapped)."
       : "Match this to the A button on your controller.\n-*Xbox:* A is at the bottom.\n~If A and B are reversed, try another layout.";
     case R_STICK: return "Moves your party with the left stick as well as the d-pad.";
@@ -712,8 +801,37 @@ static const char* helpOf(const Row* r, const char** title) {
     case R_BACK: return "Closes this menu. Your settings are saved.";
     case R_RESTORE: return "Resets all settings and controls in this menu to their defaults. Your saves are kept.";
     case R_QUIT: return "Closes the game. Progress since your last save will be lost.";
-    default: return "";
+    default: break;
   }
+  if (r->t != SLOT) return "";
+  static char b[400];
+  const bool save = CtStateAllowed(CT_STATE_SAVE), load = CtStateAllowed(CT_STATE_LOAD);
+  static const char* const when = "~You can save while you control your party, but not in battle, in game menus or during scenes.";
+  const CtStateInfo* i = CtStateSlot(r->id - R_SLOT);
+  if (!i) return save ? "Empty. Press [ok] or tap the row to save your exact place here.\n~Save states are separate from the game\xE2\x80\x99s own save files." : (snprintf(b, sizeof b, "Empty.\n%s", when), b);
+  snprintf(b, sizeof b, "%s\n-%s\n-Level %d, %d:%02d played, %u G\n%s", i->chapter, i->era, i->level, i->hours, i->minutes, (unsigned)i->gold,
+           save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
+  return b;
+}
+static void slotTime(const CtStateInfo* i, char* b, size_t n) {
+  const time_t t = (time_t)i->when; const struct tm* l = localtime(&t);
+  static const char* const mon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+  if (!l) { snprintf(b, n, "Saved"); return; }
+  snprintf(b, n, "%s %d, %d:%02d %s", mon[l->tm_mon], l->tm_mday, l->tm_hour % 12 ? l->tm_hour % 12 : 12, l->tm_min, l->tm_hour < 12 ? "AM" : "PM");
+}
+// The slot's picture, drawn as boxes, one for each run of a colour: it needs no texture, which each backend makes its own way.
+static void slotPicture(const CtStateInfo* i, float x, float y, float w, float h) {
+  const float kx = w / i->picW, ky = h / i->picH;
+  rect(x, y, w, h, HEX(0x000000));
+  for (int r = 0; r < i->picH; r++) {
+    const float y0 = floorf((y + (float)r * ky) * V.u), y1 = floorf((y + (float)(r + 1) * ky) * V.u);
+    const uint8_t* p = i->pic + (size_t)r * i->picW * 3;
+    for (int c = 0, e; c < i->picW; c = e) {
+      for (e = c + 1; e < i->picW && !memcmp(p + e * 3, p + c * 3, 3); ) e++;
+      D->AddRectFilled(ImVec2(floorf((x + (float)c * kx) * V.u), y0), ImVec2(floorf((x + (float)e * kx) * V.u), y1), IM_COL32(p[c * 3], p[c * 3 + 1], p[c * 3 + 2], 255));
+    }
+  }
+  edge(x, y, w, h, HEX(0xa88140), 2);
 }
 static float paragraphs(float x, float y, float w, float s, const char* t, bool draw, int most) {
   float h = 0;
@@ -779,6 +897,11 @@ static void drawRow(const Row* r, float x, float y, float w, bool sel, const CtM
   const float fx = vx + 6, fy = y + 6, fw = vw - 12, fh = H - 12;
   const ImU32 vc = r->off ? DIM : sel ? GOLDINK : INK;
   const int vf = sel ? BOLD : BODY;
+  if (r->t == SLOT) {
+    const CtStateInfo* i = CtStateSlot(r->id - R_SLOT);
+    char b[48]; if (i) slotTime(i, b, sizeof b); else snprintf(b, sizeof b, "Empty");
+    if (sel) grad(fx, fy, fw, fh, GOLDHI, GOLD);
+    textC(vf, S, vx + vw / 2, mid, i || sel ? vc : DIM, b); hit(vx, y, vw, H, H_PRESS, r->id); return; }
   if (r->t == SEG) {
     float tot = 0, wd[8];
     for (int i = 0; i < r->n; i++) { wd[i] = textW(BOLD, S, r->names[i]) + 12; tot += wd[i]; }
@@ -842,7 +965,10 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
   const char* title; const char* t = helpOf(r, &title);
   char tb[64]; float art = 0;
   const bool bind = r->t == BIND, cap = g_mode == M_CAPTURE, conf = g_mode == M_CONFLICT;
-  const bool speed = r->id == R_BATTLE || r->id == R_FIELD;
+  const bool speed = r->id == R_BATTLE || r->id == R_FIELD || r->id == R_XP || r->id == R_MONEY;
+  const CtStateInfo* st = r->t == SLOT ? CtStateSlot(r->id - R_SLOT) : NULL;
+  float stw = iw, sth = st && st->picW ? iw * st->picH / st->picW : 0;
+  if (sth > 380) { stw *= 380 / sth; sth = 380; }
   const bool pre = r->id >= R_SHOW && r->id <= R_OPACITY && !r->off;
   if (bind) {
     if (cap || conf) snprintf(tb, sizeof tb, "New %s for %s", g_dev ? "key" : "button", bindName(r->id));
@@ -850,16 +976,17 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
     else if (btnOf(r->id) <= CT_BTN_RIGHT) snprintf(tb, sizeof tb, "%s", r->label);
     else snprintf(tb, sizeof tb, "%s: %s", bindName(r->id), r->label);
     title = tb;
-    t = cap ? (g_dev ? "Press any key." : odinForm() ? "Press any button on the Odin." : "Press any controller button.") : conf ? ""
+    t = cap ? (g_dev ? "Press any key." : handheldForm() ? handheld() == DEV_RP5 ? "Press any button on the Retroid." : "Press any button on the Odin." : "Press any controller button.") : conf ? ""
       : r->id == R_SLOWER ? "Lowers the game speed one step. In battle it changes Battle speed, elsewhere Field speed.\n~Press [ok] or tap the row to rebind. [clear] removes the binding."
       : r->id == R_FASTER ? "Raises the game speed one step. In battle it changes Battle speed, elsewhere Field speed.\n~Press [ok] or tap the row to rebind. [clear] removes the binding."
       : g_dev ? "Press [ok] or click the row, then press a key.\n~The arrow keys, Enter and Esc always work in this menu."
       : "Press [ok] or tap the row, then press a button.\n~The d-pad, [A] and [B] always work in this menu.";
   }
   const bool device = (bind && !cap && !g_dev) || r->id == R_OPENER || r->id == R_LETTERS;
-  const bool drawn = odinForm();                           // (the drawing is the Odin's)
-  if (device && drawn) art = iw * (1100.f / 2300.f) + 16;
+  const bool drawn = handheldForm();
+  if (device && drawn) art = handheldHigh(iw) + 16;
   if (speed) art = 326;
+  if (sth > 0) art = sth + 22;
   if (pre) art = iw * 9 / 16 + 18 + 56;
   if (cap) art = 330;
   float hh = 34 + 48 + 16 + art + 32;
@@ -869,13 +996,14 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
   text(TITLE, 44, ix, y + 34 + 24, WHITE, title);
   float cy = y + 34 + 48 + 16;
   if (!artLast) {
-    if (speed) dial(x + w / 2, cy + 232, optionOf(r));
+    if (sth > 0) slotPicture(st, ix + (iw - stw) / 2, cy, stw, sth);
+    else if (speed) dial(x + w / 2, cy + 232, optionOf(r));
     else if (device && drawn) {
       uint32_t lit = 0;
       if (bind) { const int c = conf ? g_capCode : *bindSlot(r->id, 0); if (c >= 0) lit = 1u << c; }
       else if (r->id == R_OPENER) { int p[2]; CtPadMenuPair(p); lit = (1u << p[0]) | (1u << p[1]); }
       else lit = 1u << CtPadLettered('A');
-      odin(ix, cy, iw, lit);
+      drawHandheld(ix, cy, iw, lit);
     }
     cy += art;
   }
@@ -902,8 +1030,9 @@ static void helpPanel(const Row* r, const CtMenuHost* h) {
 }
 
 static void dialog(void) {
-  char title[96], textB[160], l[2][48], rt[2][64];
-  rt[0][0] = rt[1][0] = 0;
+  char title[96], textB[160], l[4][48], rt[4][64];
+  for (int i = 0; i < 4; i++) l[i][0] = rt[i][0] = 0;
+  const int n = answers();
   if (g_mode == M_CONFLICT) {
     char code[32], old[32];
     snprintf(code, sizeof code, "%s", g_dev ? keyLabel(g_capCode) : CtPadLabel(g_capCode));
@@ -918,6 +1047,14 @@ static void dialog(void) {
   } else if (g_mode == M_QUIT) {
     snprintf(title, sizeof title, "Quit game?"); snprintf(textB, sizeof textB, "Progress since your last save will be lost.");
     snprintf(l[0], sizeof l[0], "Quit"); snprintf(l[1], sizeof l[1], "Cancel");
+  } else if (g_mode == M_SLOT) {
+    static const char* const doing[4] = { "Load", "Save over", "Delete", "Cancel" };
+    snprintf(title, sizeof title, "Slot %d", g_slot + 1);
+    snprintf(textB, sizeof textB, CtStateAllowed(CT_STATE_LOAD) ? "Loading returns to this point. Progress since your last save will be lost." : "You can\xE2\x80\x99t load right now.");
+    for (int i = 0; i < n; i++) snprintf(l[i], sizeof l[i], "%s", doing[g_slotDo[i]]);
+  } else if (g_mode == M_DELETE) {
+    snprintf(title, sizeof title, "Delete slot %d?", g_slot + 1); snprintf(textB, sizeof textB, "This save state can\xE2\x80\x99t be recovered.");
+    snprintf(l[0], sizeof l[0], "Delete"); snprintf(l[1], sizeof l[1], "Cancel");
   } else {
     snprintf(title, sizeof title, "Reset all settings?"); snprintf(textB, sizeof textB, "All settings and controls return to their defaults. Your saves are kept.");
     snprintf(l[0], sizeof l[0], "Reset"); snprintf(l[1], sizeof l[1], "Cancel");
@@ -925,12 +1062,12 @@ static void dialog(void) {
   g_hits = 0;
   rect(0, 0, V.W, V.H, IM_COL32(10, 4, 4, 140));
   const float w = fminf(1060.f, V.W - 60), iw = w - 104, S = V.compact ? 30.f : 36.f;
-  const float th = flow(0, 0, iw, S, INK, textB, false), h = 44 + 54 + 14 + th + 10 + 2 * 114 + 40, x = (V.W - w) / 2, y = (V.H - h) / 2, ix = x + 52;
+  const float th = flow(0, 0, iw, S, INK, textB, false), h = 44 + 54 + 14 + th + 10 + (float)n * 114 + 40, x = (V.W - w) / 2, y = (V.H - h) / 2, ix = x + 52;
   panel(x, y, w, h);
   text(TITLE, V.compact ? 40.f : 50.f, ix, y + 44 + 27, WHITE, title);
   flow(ix, y + 112, iw, S, INK, textB, true);
   float by = y + 112 + th + 28;
-  for (int i = 0; i < 2; i++, by += 114) {
+  for (int i = 0; i < n; i++, by += 114) {
     const bool sel = i == g_choice;
     bar(ix, by, iw, 96, sel);
     text(sel ? BOLD : BODY, S, ix + 32, by + 48, sel ? GOLDINK : INK, l[i]);
@@ -961,6 +1098,7 @@ static float prompts(const Row* r) {                       // right to left alon
     put("Navigate", NULL, NULL, 1);
     if (r->t == BIND) { put("Rebind", ok, NULL, 0); put("Clear", g_keys ? "Del" : "Y", NULL, 0); }
     else if (r->t == BUTTON) put("Select", ok, NULL, 0);
+    else if (r->t == SLOT) { if (CtStateSlot(r->id - R_SLOT)) put("Select", ok, NULL, 0); else if (CtStateAllowed(CT_STATE_SAVE)) put("Save", ok, NULL, 0); }
     else if (!r->off) put("Change", NULL, NULL, 2);
     if (!V.compact) { if (g_keys) put("Tabs", "Tab", NULL, 0); else put("Tabs", "L1", "R1", 0); }
     put("Close", back, NULL, 0);
@@ -1045,17 +1183,20 @@ int CtMenuFrame(ImDrawList* d, const CtMenuHost* h) {
     glyph(20, bm, 44, "L1", DARK, INK); glyph(V.W - 20 - glyphW("R1", 44), bm, 44, "R1", DARK, INK);
     hit(0, 0, V.W * .3f, top, H_TABSTEP, 0, -1); hit(V.W * .7f, 0, V.W * .3f, top, H_TABSTEP, 0, 1);
     textC(TITLE, 40, V.W / 2, bm - 6, DARK, TAB_NAME[g_tab]);
-    for (int i = 0; i < TABS; i++) disc(V.W / 2 + ((float)i - 2.5f) * 22, top - 19, i == g_tab ? 6.f : 4.f, i == g_tab ? DARK : fade(DARK, .45f));
+    for (int i = 0; i < TABS; i++) disc(V.W / 2 + ((float)i - (TABS - 1) / 2.f) * 22, top - 19, i == g_tab ? 6.f : 4.f, i == g_tab ? DARK : fade(DARK, .45f));
   } else {
     emblem(75, 54, 38, DARK, HEX(0xc79748));
     text(TITLE, 34, 130, 36, DARK, "Balthasar"); text(TITLE, 34, 130, 71, DARK, "Menu");
     float x = V.W - 36 - glyphW("R1", 50);
     glyph(x, bm, 50, "R1", DARK, INK); hit(x - 14, 0, V.W - x + 14, top, H_TABSTEP, 0, 1);
     x -= 14;
+    float all = 0, k = 1;                                  // the tabs, smaller where the screen has no room for them
+    for (int i = 0; i < TABS; i++) all += textW(TITLE, 38, TAB_NAME[i]) + 66;
+    { const float room = x - 28 - glyphW("L1", 50) - 150 - fmaxf(textW(TITLE, 34, "Balthasar"), textW(TITLE, 34, "Menu")); if (all > room) k = room / all; }
     for (int i = TABS - 1; i >= 0; i--) {
-      const float tw = textW(TITLE, 38, TAB_NAME[i]) + 66; x -= tw;
+      const float tw = (textW(TITLE, 38, TAB_NAME[i]) + 66) * k; x -= tw;
       if (i == g_tab) { grad(x, 0, tw, 108, DARK, HEX(0x271812)); rect(x, 102, tw, 6, GOLDHI); }
-      text(TITLE, 38, x + 33, 54, i == g_tab ? WHITE : DARK, TAB_NAME[i]);
+      text(TITLE, 38 * k, x + 33 * k, 54, i == g_tab ? WHITE : DARK, TAB_NAME[i]);
       hit(x, 0, tw, top, H_TAB, 0, i);
     }
     x -= 14 + glyphW("L1", 50); glyph(x, bm, 50, "L1", DARK, INK); hit(x - 14, 0, glyphW("L1", 50) + 28, top, H_TABSTEP, 0, -1);

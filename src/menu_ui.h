@@ -15,7 +15,7 @@ struct CtMenuHost {              // what the host knows, for the pages
 void CtMenuFontsBuild(float dispW, float dispH);           // (re)fill io.Fonts for a display this size
 bool CtMenuFontsStale(float dispW, float dispH);
 void CtMenuOpened(void);
-void CtMenuSelectTab(int tab);                             // (CT_OVERLAY_SHOT) 0..5
+void CtMenuSelectTab(int tab);                             // (CT_OVERLAY_SHOT) 0..6
 int  CtMenuEvent(const SDL_Event* e);                      // 1 = used
 int  CtMenuFrame(ImDrawList* d, const CtMenuHost* h);      // CT_OVL_* flags
 void CtMenuPadDisplay(ImDrawList* d, uint32_t held);       // the button display, over the game

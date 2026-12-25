@@ -101,6 +101,10 @@ one (the Epoch's cockpit into Lavos): past the world map's edge, and beside the 
 sides need new art (the owner's to draw; `build/_steamre/wide_art_todo.csv` was the list of sides the margins leave
 short at 16:9).
 
+Where a room blends its layers (fog, water, a glow), the columns past its edge blend too: the layer that is drawn there
+meets the other screen's colour at the edge, most often that screen's commonest colour in the edge columns
+(`fieldBeyondEnd`, `CtSceneBeyondMix`). Without it 0D7's fog was twice as bright beside the room as in it.
+
 ## Objects in the sides
 
 The ROM latches and draws an object only inside its camera window (C0/A88D: two tiles past the 256 columns). An object

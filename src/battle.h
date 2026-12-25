@@ -862,6 +862,7 @@ const uint8_t* CtBattleRom(long* lenOut);        // the cached ROM (NULL if not 
 // One staged results line's text into the window's strip $7E:B400 (FD/AD17's arguments, CD/025E, CD/027F): the machine
 // does it on the line's build; a render fixture that stages a line by hand calls it.
 void CtBattleResultLineText(CtBattleHost* h, int line);
+void CtBattleRewardRates(int xpPct, int goldPct);   // a mod: what a won fight pays, in percent of the ROM's (100 = the default)
 // The message window's tilemap rows as VRAM holds them from the boot on: twelve rows of 32 words, the rows 24.. of the
 // tilemap at $7800 (BG3's text rows 24-27, BG1's frame rows 28-30) -- the boot's image CC/E4FC-E563.
 const uint8_t* CtBattleMsgWindowRows(void);

@@ -135,6 +135,7 @@
 #include "field_frames.h"
 #include "map_layers.h"
 #include "tile_ids_check.h"
+#include "field_states.h"
 #include "crash_report.h"
 
 
@@ -1135,6 +1136,7 @@ static const uint8_t* g_lastShown; static int g_lastShownW = CAMW;   // the fram
 // the screen (the internal scale's picture or a frame between, when a mod draws one), and one line in ct_debug_log.txt with
 // the two motion frames the screen's picture was drawn from -- so a picture the F5 state does not bring back (the
 // presenter's, outside the WRAM and the VM) can still be read.
+const uint8_t* hostLastPicture(int* w) { *w = g_lastShownW; return g_lastShown; }
 void hostDebugPictures(int n) {
   char p[64];
   if (g_lastShown) { snprintf(p, sizeof p, "ct_debug_%03d_frame.ppm", n); FILE* f = fopen(p, "wb");
@@ -1577,6 +1579,7 @@ static int fieldOptionsModal(CtPresenter* pr, SDL_AudioDeviceID dev) {
 
 // The game speed (a mod), once a pass after the events: L2 / R2 and the keys - / = step the speed of where the player is,
 // a fight or anywhere else; the menus and the motorcycle race run at 1x and leave both alone.
+void hostNote(const char* text) { CtOverlaySetNote(text); g_speedNoteEnd = hostNowMs() + 1500; }
 static int g_speedBakeOwed = 0;         // the map's picture changed on a frame that was not shown
 // CT_SPEED=<percent> (check): that speed in both, in a run with no settings file.
 static void hostSpeedFrame(FieldMain* fm) {
@@ -1585,6 +1588,7 @@ static void hostSpeedFrame(FieldMain* fm) {
   CtSettings* st = CtSettingsGet();
   const int pe = fieldSpeedEdge(), dir = pe ? pe : fm->speedReq;
   const int fixed = fm->menuPhase || (fm->seqOpen > 0 && fm->raceOn);
+  CtBattleRewardRates(st->xpRate, st->moneyRate);
   int* own = fm->battlePhase ? &st->battleSpeed : &st->fieldSpeed;
   if (dir && !fixed && g_hostInteractive) {
     int to = CtSpeedStep(*own, dir);
@@ -2007,7 +2011,8 @@ int main(int argc, char** argv) {
 #ifdef __APPLE__
     if (CtMacTakeSettingsRequest() && CtOverlayAvailable()) fm->optionsReq = 1;
 #endif
-    if (fm->optionsReq && fieldOptionsModal(fm->pr, fm->audioDev)) fm->running = 0;
+    if (fm->optionsReq) { fieldStatesAllow(fm); if (fieldOptionsModal(fm->pr, fm->audioDev)) fm->running = 0; }
+    fieldStatesFrame(fm);                            // (the menu's save states, a mod)
     hostSpeedFrame(fm);                              // (the game speed, a mod: before the frame's sound)
     // CT_OVERLAY_SHOT=<out.bmp>[@frame][:tab] (probe): at that frame (default 60) draw the overlay over the picture on
     // tab 0..3, save the window as a BMP and leave -- how the overlay is checked headless (SDL_VIDEODRIVER=dummy).
