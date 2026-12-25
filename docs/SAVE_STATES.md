@@ -4,8 +4,8 @@ The Balthasar Menu's *Save states* tab: five slots, `ct_state1.sav` to `ct_state
 `ct_state_auto.sav`, beside the battery save (`CT_SRAM`). `src/savestate.c` keeps the files, `src/field_states.c` makes a state and puts it back.
 
 In the tab, X (S on a keyboard) saves to the slot, A (Enter) loads it and Y (Del) deletes it; by touch, the same three are
-at the foot of the menu. A load, a delete and a save over a used slot ask first, with Cancel selected. No button saves or
-loads outside the menu.
+at the foot of the menu. A load, a delete and a save over a used slot ask first, with Cancel selected. A save leaves
+the menu open and says so under the list; a load closes it. No button saves or loads outside the menu.
 
 **The autosave slot** loads and deletes like the others, but only the game saves to it: every 10 minutes (Save
 automatically: Off, 5, 10, 15 or 30; `autosave_minutes` in `ct_settings.ini`), at the first moment a save is offered. It

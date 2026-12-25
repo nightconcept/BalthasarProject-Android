@@ -19,5 +19,5 @@ void CtMenuSelectTab(int tab);                             // (CT_OVERLAY_SHOT) 
 int  CtMenuEvent(const SDL_Event* e);                      // 1 = used
 int  CtMenuFrame(ImDrawList* d, const CtMenuHost* h);      // CT_OVL_* flags
 void CtMenuPadDisplay(ImDrawList* d, uint32_t held);       // the button display, over the game
-void CtMenuNote(ImDrawList* d, const char* text, bool touchOn);
+void CtMenuNote(ImDrawList* d, const char* text, bool touchOn, bool menu);
 #endif
