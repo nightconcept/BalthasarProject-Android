@@ -107,6 +107,11 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   longer asks for the map's memory again at each room of another size.
 
 ### The Balthasar Menu
+- Android: fights are smooth again. They were drawn on every core, which phones answer late: on a Retroid Pocket 5 a fight at the 4x
+  internal resolution ran at 22 frames a second and is back at 60.
+- Save states: the tab opens on Slot 1 and always names the button that saves, dim when you can't save, with the reason.
+- Start and Select may be pressed up to a fifth of a second apart. On the world map, Select first could open the game's map
+  under the menu, and saving was refused.
 - The Balthasar Menu replaces the F1 options overlay: its own look, in the bronze and crimson of the title screen, made
   for a controller, a touch screen, or a keyboard and mouse. Start + Select opens it (or L3 + R3, your choice; F1, Guide
   and Android's Back still do). The game sees neither button. L + R + Select + Start still restarts the game.

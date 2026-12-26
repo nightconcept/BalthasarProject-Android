@@ -475,6 +475,7 @@ static void build(void) {
 }
 static bool canSelect(const Row* r) { return r->t != HEAD && r->t != INFO; }
 static int selected(void) {
+  if (g_tab == T_STATES && !g_sel[g_tab]) g_sel[g_tab] = R_SLOT;   // the first slot the player can save to, not the autosave above it
   int first = -1;
   for (int i = 0; i < g_rows; i++) if (canSelect(&g_row[i])) { if (first < 0) first = i; if (g_row[i].id == g_sel[g_tab]) return i; }
   g_sel[g_tab] = first >= 0 ? g_row[first].id : 0;
@@ -866,13 +867,13 @@ static const char* helpOf(const Row* r, const char** title) {
   if (r->t != SLOT) return "";
   static char b[400];
   const bool save = CtStateAllowed(CT_STATE_SAVE), load = CtStateAllowed(CT_STATE_LOAD);
-  static const char* const when = "~You can save while you control your party, but not in battle, in game menus or during scenes.";
+  static const char* const when = "~You can\xE2\x80\x99t save right now. [save] saves here while you control your party, but not in battle, in game menus or during scenes.";
   const bool own = r->id - R_SLOT == CT_STATE_AUTO;        // the autosave's: the player doesn't save to it
   const CtStateInfo* i = CtStateSlot(r->id - R_SLOT);
-  if (!i && own) return CtSettingsGet()->autoSave > 0 ? "Empty. The game saves here on its own as you play." : "Empty. Turn on Save automatically to use it.";
+  if (!i && own) return CtSettingsGet()->autoSave > 0 ? "Empty. The game saves here on its own as you play.\n~To save yourself, choose Slot 1 to 5 and press [save]." : "Empty. Turn on Save automatically to use it.\n~To save yourself, choose Slot 1 to 5 and press [save].";
   if (!i) return save ? "Empty. Press [save] to save your exact place here.\n~Save states are separate from the game\xE2\x80\x99s own save files." : (snprintf(b, sizeof b, "Empty.\n%s", when), b);
   snprintf(b, sizeof b, "%s\n-%s\n-Level %d, %d:%02d played, %u G\n%s", i->chapter, i->era, i->level, i->hours, i->minutes, (unsigned)i->gold,
-           own && load ? "~The game saves here on its own as you play." : save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
+           own && load ? "~The game saves here on its own as you play. To save yourself, choose Slot 1 to 5 and press [save]." : save ? "~Save states are separate from the game\xE2\x80\x99s own save files." : load ? when : "~You can\xE2\x80\x99t save or load right now. Close the game menu or wait for the scene to change.");
   return b;
 }
 static void slotTime(const CtStateInfo* i, char* b, size_t n) {
@@ -1152,11 +1153,14 @@ static void dialog(void) {
   }
 }
 
+static const ImU32 OFFINK = HEX(0x8f7f69), OFFKEY = HEX(0x8f7f69);   // a prompt that can't be done now
 static float prompts(const Row* r) {                       // right to left along the bottom; returns the strip's height
-  struct Pr { const char* t; const char* g[2]; int pad; int slot; } p[7]; int n = 0;   // slot: what it does to the slot, + 1
+  struct Pr { const char* t; const char* g[2]; int pad; int slot; bool off; } p[7]; int n = 0;   // slot: what it does to the slot, + 1; off: not now
   const char* ok = g_keys ? "Enter" : "A", * back = g_keys ? "Esc" : "B";
-  auto put = [&](const char* t, const char* a, const char* b, int pad) { Pr q = { t, { a, b }, pad, 0 }; p[n++] = q; };
-  auto putSlot = [&](const char* t, const char* a, int what) { if (slotCan(r->id - R_SLOT, what)) { put(t, a, NULL, 0); p[n - 1].slot = what + 1; } };
+  auto put = [&](const char* t, const char* a, const char* b, int pad) { Pr q = { t, { a, b }, pad, 0, false }; p[n++] = q; };
+  auto putSlot = [&](const char* t, const char* a, int what) {
+    const bool can = slotCan(r->id - R_SLOT, what);        // Save is always named on the player's slots, dim when it can't be done now
+    if (can || (what == DO_SAVE && r->id - R_SLOT != CT_STATE_AUTO)) { put(t, a, NULL, 0); p[n - 1].off = !can; if (can) p[n - 1].slot = what + 1; } };
   if (g_mode == M_CAPTURE) put(g_dev ? "Esc cancels" : "Tap Cancel or wait 5 seconds to cancel", NULL, NULL, 0);
   else if (answers()) { put("Navigate", NULL, NULL, 1); put("Select", ok, NULL, 0); put("Cancel", back, NULL, 0); }
   else {
@@ -1182,10 +1186,10 @@ static float prompts(const Row* r) {                       // right to left alon
   for (int i = 0; i < n; i++) {
     if (!answers() && g_mode == M_PAGE && !strcmp(p[i].t, "Close")) hit(x - 12, y, wd[i] + 48, H, H_CLOSE);
     if (p[i].slot && g_mode == M_PAGE) hit(x - 12, y, wd[i] + 24, H, H_SLOTDO, r->id, p[i].slot - 1);
-    text(BODY, S, x, mid, INK, p[i].t);
+    text(BODY, S, x, mid, p[i].off ? OFFINK : INK, p[i].t);
     float gx = x + textW(BODY, S, p[i].t) + 13;
     if (p[i].pad) dpadGlyph(gx + 25, mid, p[i].pad == 1);
-    for (int j = 0; j < 2; j++) if (p[i].g[j]) gx += glyph(gx, mid, gh, p[i].g[j]) + 13;
+    for (int j = 0; j < 2; j++) if (p[i].g[j]) gx += (p[i].off ? glyph(gx, mid, gh, p[i].g[j], OFFKEY, HEX(0x21140f)) : glyph(gx, mid, gh, p[i].g[j])) + 13;
     x += wd[i] + gap;
   }
   return H;

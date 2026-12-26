@@ -6,6 +6,7 @@ The Balthasar Menu's *Save states* tab: five slots, `ct_state1.sav` to `ct_state
 In the tab, X (S on a keyboard) saves to the slot, A (Enter) loads it and Y (Del) deletes it; by touch, the same three are
 at the foot of the menu. A load, a delete and a save over a used slot ask first, with Cancel selected. A save leaves
 the menu open and says so under the list; a load closes it. No button saves or loads outside the menu.
+Save always stands at the foot of the menu on the five slots, dim while a save is not possible; the panel then says why.
 
 **The autosave slot** loads and deletes like the others, but only the game saves to it: every 10 minutes (Save
 automatically: Off, 5, 10, 15 or 30; `autosave_minutes` in `ct_settings.ini`), at the first moment a save is offered. It
