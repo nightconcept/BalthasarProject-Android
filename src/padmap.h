@@ -14,7 +14,7 @@ extern "C" {
 
 #define CT_PAD_L2 30
 #define CT_PAD_R2 31
-#define CT_PAD_HOLD_MS 80.0      // the first of the two menu buttons waits this long for the second
+#define CT_PAD_HOLD_MS 200.0     // the first of the two menu buttons waits this long for the second
 
 // ---- the held-back buttons, without SDL (tests/padmap_test.c) ----
 typedef struct CtPadFilter {

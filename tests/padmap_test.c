@@ -29,11 +29,12 @@ int main(void) {
   const uint32_t both[] = { ST | SE, ST | SE, ST | SE, SE, 0, 0, 0 };
   const uint32_t apart[] = { ST, ST, ST | SE, ST | SE, SE, SE, SE, SE, SE, SE, SE, 0, 0 };
   const uint32_t tap[] = { ST, 0, 0, 0, 0 };
-  const uint32_t held[] = { SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, 0, 0, 0 };
+  const uint32_t held[] = { SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, SE, 0, 0, 0 };
   const uint32_t reset[] = { LL, LL | RR, LL | RR | ST, LL | RR | ST | SE, LL | RR | ST | SE, 0, 0, 0 };
   const uint32_t other[] = { AA, AA | ST, AA | ST | SE, AA, 0, 0 };
   const uint32_t twice[] = { ST | SE, ST | SE, 0, 0, ST | SE, ST | SE, 0, 0 };
-  const uint32_t late[] = { ST, ST, ST, ST, ST, ST, ST, ST, ST | SE, ST | SE, 0, 0, 0 };
+  const uint32_t late[] = { ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST, ST | SE, ST | SE, 0, 0, 0 };
+  const uint32_t slow[] = { SE, SE, SE, SE, SE, SE, SE, SE, SE, ST | SE, ST | SE, 0, 0, 0 };
   #define W(w, a, s, o, f) want(w, a, (int)(sizeof a / sizeof *a), s, o, f)
   W("both at once: the menu, not the game", both, 0, 1, 0);
   W("33 ms apart, one released late", apart, 0, 1, 0);
@@ -42,6 +43,7 @@ int main(void) {
   W("L+R+Start+Select stays the game's reset", reset, LL | RR | ST | SE, 0, 2);
   W("another button held does not matter", other, AA, 1, 0);
   W("pressed twice: opens twice", twice, 0, 2, 0);
+  W("Start 150 ms after Select: the menu alone", slow, 0, 1, 0);
   W("Select joins a long Start: opens", late, ST, 1, 1);
   printf(bad ? "padmap: %d FAILED\n" : "padmap: all ok\n", bad);
   return bad != 0;
