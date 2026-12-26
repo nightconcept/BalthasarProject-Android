@@ -1816,6 +1816,12 @@ int main(int argc, char** argv) {
     setenv("OMP_WAIT_POLICY", "PASSIVE", 0);
 #endif
   }
+#ifdef __ANDROID__
+  // One core on Android: a fight has several short regions a frame, and a phone's parked, slow cores answer each one late.
+  // Measured on a Retroid Pocket 5 (Snapdragon 865), a fight at the 4x internal resolution: 22 frames a second on every
+  // core, 43 on two, 60 on one. A value already in the environment wins.
+  setenv("OMP_NUM_THREADS", "1", 0);
+#endif
 #endif
 #ifdef __APPLE__
   int macStatus = CtMacConfigure(&argc, &argv);
