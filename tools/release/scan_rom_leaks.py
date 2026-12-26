@@ -46,11 +46,16 @@ KNOWN_OK = {                                     # (path, text on the line) that
     ('tools/regress_checks.json', '"names: f5 loc=000 $2C23='): "a check's expected output: the default names in the game's text encoding",
     ('tools/release/scan_rom_leaks.py', "bytes.fromhex('ff73737b"): "KNOWN_BIN's own run: the 8 colours src/menu_equip_pic.c "
                         "already writes (eqIconDimPal), named here so the binaries' copy is not a finding",
+    ('tools/release/scan_rom_leaks.py', "bytes.fromhex('08350301"): "KNOWN_BIN's own run: the Load screen's hand positions "
+                        "src/menu_load.c already writes (CT_LOADER_NODE)",
 }
 KNOWN_BIN = {                                    # byte runs a binary shares with a corpus, and why they are not the game's
     bytes.fromhex('ff73737bffffffe7ff6b7373ff5a5a63ff39424aff313942ff293139ff181010ff'):
         "src/menu_equip_pic.c's eqIconDimPal, written in the engine's source, ends with the same 8 colours as the "
         "pack's gen_opt0_pal0 (tools/gen/tables_proof.py KNOWN): found against a ct_assets.dat with the tables inside",
+    bytes.fromhex('083503010000085500020101087501030202081502000303b85705050404b86704040505'):
+        "src/menu_load.c's CT_LOADER_NODE, written in the engine's source: where the hand stands on the Load screen and which "
+        "row each direction goes to (six nodes of six bytes), no art, text or sound",
 }
 SKIP_DIRS = {'.git', '__pycache__'}
 IDENT = re.compile(rb'[A-Za-z0-9_]+\x00*')        # a C identifier (a #define's name the pack and the binary both hold)
