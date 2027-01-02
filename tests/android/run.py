@@ -72,6 +72,11 @@ BROKEN = [
     ("SaveLock.java", "if (System.nanoTime() > until)", "if (true)"),
     ("GameActivity.java", "        holdSaves();\n        super.onCreate(saved);", "        super.onCreate(saved);\n        holdSaves();"),
     ("GameActivity.java", "        holdSaves();\n", ""),
+    ("SaveProvider.java", "saves.isRunning()", "false"),
+    ("SaveProvider.java", "save.valid ? 1 : 0", "1"),
+    ("SaveProvider.java", 'answer.putString("detail", note);', "{ }"),
+    ("SaveFiles.java", "                    continue;\n                return new Content", "                    { }\n                return new Content"),
+    ("SaveLock.java", "holders--;\n            throw e;", "throw e;"),
     ("SaveProvider.java", "Build.VERSION.SDK_INT < 28", "false"),
     ("SaveProvider.java", "!Arrays.asList(callers).contains(BuildConfig.SAVES_CALLER)\n                || ", "false || "),
     ("SaveProvider.java", "callers == null || ", ""),
@@ -83,6 +88,18 @@ BROKEN = [
     ("SaveProvider.java", 'extras.containsKey("picture_size")', "false"),
     ("SaveProvider.java", 'if (answer.containsKey("ok"))', "if (false)"),
     ("SaveProvider.java", "Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(folder))", "true"),
+]
+# The same for src/savestate.c, which samples.c checks: what stands there, what takes its place, and the one system
+# ("nt" or "posix") that has the line.
+BROKEN_C = [
+    ("h[1] != VERSION || ", "", None),
+    ("ok = ok && onDisk(f);", "", None),
+    (" || errno == EINVAL", "", "posix"),
+    (" || errno == ENOSYS", "", "posix"),
+    ("(slot != CT_STATE_AUTO ? MOVEFILE_WRITE_THROUGH : 0)", "MOVEFILE_WRITE_THROUGH", "nt"),
+    ("(slot != CT_STATE_AUTO ? MOVEFILE_WRITE_THROUGH : 0)", "0", "nt"),
+    ("if (ok && slot != CT_STATE_AUTO) CtSaveFolderSync(to);", "if (ok) CtSaveFolderSync(to);", "posix"),
+    ("if (ok && slot != CT_STATE_AUTO) CtSaveFolderSync(to);", "", "posix"),
 ]
 # Every door asks who calls.
 DOORS = ("query", "openFile", "call", "insert", "update", "delete")
@@ -123,19 +140,28 @@ def manifest():
     return bool(missing)
 
 
-def samples(folder):
-    """The states, written by the game's own savestate.c."""
+def samples(folder, change=None):
+    """The states, written by the game's own savestate.c, which samples.c also checks. Returns their folder, or None and
+    what failed."""
     cc = os.environ.get("CC") or shutil.which("clang") or shutil.which("gcc") or sys.exit("no C compiler: set CC")
     out = os.path.join(folder, "samples") + os.sep
-    os.makedirs(out)
+    code = os.path.join(folder, "c")
+    for place in (out, code):
+        shutil.rmtree(place, ignore_errors=True)
+        os.makedirs(place)
+    text = read(os.path.join(ROOT, "src", "savestate.c"))
+    with open(os.path.join(code, "savestate.c"), "w", encoding="utf-8") as file:
+        file.write(change(text) if change else text)
     program = os.path.join(folder, "samples.exe" if os.name == "nt" else "samples.out")
-    subprocess.run([cc, "-O1", "-I", os.path.join(ROOT, "src"), os.path.join(HERE, "samples.c"),
-                    os.path.join(ROOT, "src", "savestate.c"), "-o", program], check=True, capture_output=True)
+    built = subprocess.run([cc, "-O1", "-I", code, "-I", os.path.join(ROOT, "src"), os.path.join(HERE, "samples.c"),
+                            "-o", program], capture_output=True, text=True)
+    if built.returncode:
+        sys.exit("samples.c does not compile:\n" + built.stderr)
     told = subprocess.run([program, out], capture_output=True, text=True)
     info = re.search(r"static final int STATE_INFO = (\d+);", read(os.path.join(JAVA, "SaveFiles.java")))[1]
     if told.returncode or f"info {info}" not in told.stdout:
-        sys.exit("FAILED  the game's states: " + told.stdout + told.stderr)
-    return out
+        return None, "FAILED  the game's states: " + told.stdout.strip() + told.stderr
+    return out, None
 
 
 def run(folder, made, change=None):
@@ -183,13 +209,26 @@ def broken(folder, made):
                 sys.exit(f"{door} does not ask who calls")
             return opened
         changes.append(("SaveProvider.java", f"{door} asks nobody", open_door))
-    missed = 0
+    missed = count = 0
+    for old, new, only in BROKEN_C:
+        if only not in (None, os.name):
+            continue
+
+        def change(text, old=old, new=new):
+            if text.count(old) != 1:
+                sys.exit(f"savestate.c has {text.count(old)} times: {old}")
+            return text.replace(old, new)
+        _, failed = samples(os.path.join(folder, "broken-c"), change)
+        print(f"{'noticed' if failed else 'MISSED '} savestate.c: {old.strip()!r} -> {new.strip()!r}: {(failed or '')[8:150]}",
+              flush=True)
+        missed += failed is None
+        count += 1
     for name, what, change in changes:
         status, told = run(folder, made, (name, change))
         failed = [line for line in told.splitlines() if line.startswith("FAILED")]
         print(f"{'noticed' if status else 'MISSED '} {name}: {what!r}: {failed[0][8:150] if failed else ''}", flush=True)
         missed += status == 0
-    print(f"{len(changes)} changes, {missed} missed")
+    print(f"{len(changes) + count} changes, {missed} missed")
     return missed != 0
 
 
@@ -231,7 +270,10 @@ def main():
     os.makedirs(folder)
     try:
         status = manifest()
-        made = samples(folder)
+        made, failed = samples(folder)
+        if failed:
+            print(failed)
+            return 1
         ran, told = run(folder, made)
         print(told, end="")
         status |= ran != 0

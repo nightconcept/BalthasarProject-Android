@@ -79,6 +79,9 @@ An erased cart (all `0xFF`) and a file of zeros fail rule 4. The sum is the ROM'
 little-endian words from offset `0x09FE` down to 0, and add each to a 16-bit total together with the carry of the
 addition before. The carry starts at 0.
 
+Rule 3 covers the whole file: one signed slot with a wrong sum makes all of `ct_sram.srm` invalid, although the game
+still loads the other slots. The battery then does not sync until that slot is saved over.
+
 **A state** is whole when all of these hold (all numbers little-endian):
 
 1. Bytes 0 to 11 are `BLSS`, then the version 1, then 43,112 (the size of the info block).
@@ -89,6 +92,13 @@ addition before. The carry starts at 0.
 5. The record starts at 43,136 and is 8,192 bytes, a battery image with slot 0 signed `0xE41B` and its sum right.
 
 The room and sound parts have no sum, so damage inside them is not seen.
+
+## What a power cut may take back
+
+A save is flushed to disk before it takes the old one's place, and the new name is then flushed too (the folder, or
+`MOVEFILE_WRITE_THROUGH` on Windows). The autosave state skips the second step, because it is written on the game's
+thread: a power cut right after it may leave the autosave before it, whole. A file system that has no flush (`EINVAL`,
+`ENOSYS`) does not fail a save.
 
 ## What Ember has to do on the PC
 
@@ -153,7 +163,8 @@ Checked once, 2027-01-01, with the Windows build and the Android app under a tes
 The saves came from the game or the tests; nobody's own.
 
 - **The tests**: all pass on Windows and Linux (the link test runs on Linux only: Windows makes no links without the
-  privilege). Each of the 65 ways of breaking the code fails a test. Gradle refuses a test caller under the released id.
+  privilege). Each of the 76 ways of breaking the code fails a test on Linux, and those of Windows' own lines on
+  Windows. Gradle refuses a test caller under the released id.
 - **The provider on the emulator**: `hello`, the list, a read, a replace of the battery and of a state. A stranger
   (`adb shell content query`) is refused. `running` is true with the game in front and in the background, false after it
   is killed; a replace while it is open answers `running`. Only the `:saves` process starts for a call.

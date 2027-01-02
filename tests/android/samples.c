@@ -1,18 +1,46 @@
 // samples.c -- save states written by the game's own src/savestate.c, for SaveTests: samples FOLDER (with its slash).
 // The parts are made up: no byte of the game. Also checks that a state write which fails leaves the old state.
+#ifndef _WIN32
+#define _DEFAULT_SOURCE 1
+#endif
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <windows.h>
+#include <io.h>
 #include <direct.h>
 #define makeFolder(p) _mkdir(p)
 #define setEnv(k, v) _putenv_s(k, v)
 #else
 #include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 #define makeFolder(p) mkdir(p, 0700)
 #define setEnv(k, v) setenv(k, v, 1)
 #endif
-#include "savestate.h"
+
+// savestate.c is compiled in here with its calls to the disk watched: what it flushes, and what a flush answers.
+static int syncs, syncError, waited;
+static int testSync(int fd) {
+  (void)fd;
+  syncs++;
+  if (!syncError) return 0;
+  errno = syncError;
+  return -1;
+}
+#ifdef _WIN32
+static int testMove(const char* from, const char* to, DWORD flags) {
+  waited = (flags & MOVEFILE_WRITE_THROUGH) != 0;
+  return MoveFileExA(from, to, flags);
+}
+#define _commit testSync
+#define MoveFileExA testMove
+#else
+#define fsync testSync
+#endif
+#include "savestate.c"
 
 // The record: slot 0 of a battery image, signed and summed as menu_save.c writes it.
 static void record(uint8_t* r) {
@@ -48,6 +76,36 @@ int main(int argc, char** argv) {
 #else
   remove(tmp);
 #endif
+  // A flush that fails fails the write, and the state that was there stays.
+  syncError = EIO;
+  if (CtStateWrite(0, &in, part) || !CtStateRead(0, &was, got) || was.gold != 250) { puts("FAILED  a state that did not reach the disk"); return 1; }
+#ifndef _WIN32
+  // A file system that has no such call is no failure.
+  syncError = EINVAL;
+  if (!CtStateWrite(0, &in, part)) { puts("FAILED  a flush that is not there (EINVAL)"); return 1; }
+  syncError = ENOSYS;
+  if (!CtStateWrite(0, &in, part)) { puts("FAILED  a flush that is not there (ENOSYS)"); return 1; }
+#endif
+  syncError = 0;
+  in.gold = 250;
+  // A slot waits for its file and its new name; the autosave, on the game's thread, for its file alone.
+#ifdef _WIN32
+  syncs = 0;
+  if (!CtStateWrite(0, &in, part) || syncs != 1 || !waited) { puts("FAILED  what a slot waits for"); return 1; }
+  syncs = 0;
+  if (!CtStateWrite(CT_STATE_AUTO, &in, part) || syncs != 1 || waited) { puts("FAILED  what the autosave waits for"); return 1; }
+#else
+  syncs = 0;
+  if (!CtStateWrite(0, &in, part) || syncs != 2) { puts("FAILED  what a slot waits for"); return 1; }
+  syncs = 0;
+  if (!CtStateWrite(CT_STATE_AUTO, &in, part) || syncs != 1) { puts("FAILED  what the autosave waits for"); return 1; }
+#endif
+  // A state of another header version is none.
+  char slot2[1200]; snprintf(slot2, sizeof slot2, "%sct_state2.sav", argv[1]);
+  FILE* f = fopen(slot2, "r+b");
+  if (!f || fseek(f, 4, SEEK_SET) || fputc(2, f) == EOF || fclose(f)) return 2;
+  if (CtStateRead(1, &was, got)) { puts("FAILED  a state of another version loads"); return 1; }
+  if (!CtStateWrite(1, &in, world)) return 2;
   printf("info %u\n", (unsigned)sizeof(CtStateInfo));
   return 0;
 }

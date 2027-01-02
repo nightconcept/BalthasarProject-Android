@@ -392,6 +392,44 @@ public final class SaveTests {
         same(sha(Files.readAllBytes(root.resolve(SRAM))), sha(first), "the old save after a slow one");
     }
 
+    /** The game puts a new file there while the old one is read: the row is of one file, bytes and time. */
+    private static void changedWhileRead() throws Exception {
+        final Path root = files();
+        final Path file = Files.write(root.resolve(SRAM), sram(0));
+        Files.setLastModifiedTime(file, FileTime.fromMillis(1_000_000));
+        final int[] reads = {0};
+        final SaveFiles.Entry entry = saves(root, step -> {
+            if (step.equals("read " + SRAM) && reads[0]++ == 0) {
+                Files.write(file, sram(1));
+                Files.setLastModifiedTime(file, FileTime.fromMillis(2_000_000));
+            }
+        }).list().get(0);
+        same(entry.sha256, sha(sram(1)), "the new bytes");
+        same(entry.modified, 2_000_000L, "with their own time");
+        same(reads[0], 2, "read again");
+    }
+
+    /** A lock file that cannot be opened holds nothing, so the next hold has to lock and not count on the first. */
+    private static void failedHold() throws Exception {
+        files();
+        final Path folder = inside.resolve("not-yet");
+        final SaveLock lock = new SaveLock(folder.resolve("saves.lock").toFile());
+        try {
+            lock.hold();
+            throw new AssertionError("held without a folder");
+        } catch (IOException e) {
+            // as it should be
+        }
+        Files.createDirectories(folder);
+        lock.hold();
+        try {
+            wants(!new SaveLock(folder.resolve("saves.lock").toFile()).take(), "held after a failure");
+        } catch (OverlappingFileLockException e) {
+            // held, in this same program
+        }
+        lock.release();
+    }
+
     /** The game's own ct_sram.srm.new, written whole and not yet renamed: its next start takes it (save_repair.c). */
     private static void leftByTheGame() throws Exception {
         final Path root = files();
@@ -602,10 +640,18 @@ public final class SaveTests {
         same(hello.held.get("state_max"), 1, "state_max");
         same(hello.held.get("running"), false, "running");
         same(hello.held.get("busy"), false, "busy");
+        final Process game = child("hold");
+        try {
+            same(new BufferedReader(new InputStreamReader(game.getInputStream())).readLine(), "held", "the game");
+            same(provider.call("hello", null, null).held.get("running"), true, "running with the game open");
+        } finally {
+            game.destroyForcibly().waitFor();
+        }
+        Files.write(root.resolve("ct_state5.sav"), new byte[] {1, 2, 3});
         final MatrixCursor rows = (MatrixCursor) provider.query(FILES, null, null, null, null);
         same(Arrays.asList(rows.columns), Arrays.asList("id", "kind", "size", "sha256", "modified", "valid", "needs"), "columns");
         same(rows.rows.stream().map(r -> r[0] + " " + r[1] + " " + r[5] + " " + r[6]).collect(Collectors.toList()),
-                Arrays.asList(SRAM + " slot 1 null", SLOT + " state 1 null"), "rows");
+                Arrays.asList(SRAM + " slot 1 null", SLOT + " state 1 null", "ct_state5.sav state 0 null"), "rows");
         wants(provider.openFile(new Uri("/v1/files/" + SRAM), "r").file.getName().equals(SRAM), "read");
         for (final String[] bad : new String[][] {{"/v1/files/" + SRAM, "w"}, {"/v1/files/..", "r"}, {"/v1/files/ct_state3.sav", "r"}})
             try {
@@ -647,6 +693,23 @@ public final class SaveTests {
         } finally {
             Environment.state = Environment.MEDIA_MOUNTED;
         }
+        // A folder that cannot be forced: the save is in place, and the answer says what is not as asked.
+        final java.lang.reflect.Field own = SaveProvider.class.getDeclaredField("saves");
+        own.setAccessible(true);
+        own.set(provider, watched(root, new SaveFiles.Steps() {
+            @Override
+            public void before(String step) {
+            }
+
+            @Override
+            public void force(Path path) throws IOException {
+                if (Files.isDirectory(path))
+                    throw new IOException("refused");
+            }
+        }));
+        final Bundle told = provider.call("replace", SRAM, request(first, sha(second)));
+        same(told.held.get("ok"), true, "placed all the same");
+        wants(String.valueOf(told.held.get("detail")).contains("refused"), "the detail: " + told.held.get("detail"));
         provider = provider(null);
         same(provider.call("hello", null, null).held.get("busy"), true, "no folder");
     }
@@ -718,6 +781,8 @@ public final class SaveTests {
         test("a replace", SaveTests::replace);
         test("what is sent", SaveTests::sent);
         test("failures", SaveTests::failures);
+        test("changed while it is read", SaveTests::changedWhileRead);
+        test("a failed hold", SaveTests::failedHold);
         test("the game's .new", SaveTests::leftByTheGame);
         test("kills", SaveTests::kills);
         test("a running game", SaveTests::runningGame);

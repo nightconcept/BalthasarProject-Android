@@ -49,6 +49,16 @@ final class SaveLock {
     synchronized void hold() throws IOException {
         if (holders++ > 0)
             return;
+        try {
+            lockOrFollow();
+        } catch (IOException | RuntimeException e) {
+            // Nothing is held: the next hold has to lock, not count on this one.
+            holders--;
+            throw e;
+        }
+    }
+
+    private void lockOrFollow() throws IOException {
         final long until = System.nanoTime() + MOST_WAIT_MS * 1000000;
         while ((lock = open().tryLock(0, 1, true)) == null) {
             if (System.nanoTime() > until) {

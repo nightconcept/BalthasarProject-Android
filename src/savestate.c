@@ -4,6 +4,7 @@
 #endif
 #include "savestate.h"
 #include "save_durable.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,11 +67,13 @@ static int onDisk(FILE* f) {                  // out of the system's memory too,
 #elif defined(__SWITCH__)
   return 1;
 #else
-  return fsync(fileno(f)) == 0;
+  return fsync(fileno(f)) == 0 || errno == EINVAL || errno == ENOSYS;   // (a file system that has no such call)
 #endif
 }
 
-// Written beside the slot, then put in its place: a write that stops half way leaves the state that was there.
+// Written beside the slot, then put in its place: a write that stops half way leaves the state that was there. The
+// autosave does not wait for the rename to reach the disk: it runs on the game's thread, and a power cut that undoes
+// it leaves the autosave before it, whole.
 int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_STATE_PARTS]) {
   if (slot < 0 || slot >= CT_STATE_FILES) return 0;
   char to[600], tmp[600]; pathOf(to, sizeof to, slot, ""); pathOf(tmp, sizeof tmp, slot, ".new");
@@ -84,10 +87,10 @@ int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_ST
   ok = ok && onDisk(f);
   if (fclose(f) != 0) ok = 0;
 #ifdef _WIN32
-  if (ok) ok = MoveFileExA(tmp, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+  if (ok) ok = MoveFileExA(tmp, to, MOVEFILE_REPLACE_EXISTING | (slot != CT_STATE_AUTO ? MOVEFILE_WRITE_THROUGH : 0)) != 0;
 #else
   if (ok) ok = rename(tmp, to) == 0;
-  if (ok) CtSaveFolderSync(to);
+  if (ok && slot != CT_STATE_AUTO) CtSaveFolderSync(to);
 #endif
   if (!ok) remove(tmp);
   CtStateRefresh();
