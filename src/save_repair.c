@@ -15,6 +15,7 @@
 #include "battle_ram.h"
 #include "menu.h"
 #include "save_repair.h"
+#include "save_durable.h"
 #ifdef _WIN32
 #include <io.h>
 __declspec(dllimport) int __stdcall MoveFileExA(const char* from, const char* to, unsigned long flags);   // (not <windows.h>)
@@ -194,7 +195,7 @@ int CtSaveRepairSwapIn(const char* path, const uint8_t* data, int n) {
     if (MoveFileExA(tmp, real, 1 | 8 /* MOVEFILE_REPLACE_EXISTING, _WRITE_THROUGH */)) return 1;
   }
 #else
-  if (rename(tmp, real) == 0) return 1;
+  if (rename(tmp, real) == 0) { CtSaveFolderSync(real); return 1; }
 #ifdef __SWITCH__
   if (remove(real) == 0 && rename(tmp, real) == 0) return 1;     // (the SD card's rename does not replace a file)
   FILE* f = fopen(real, "rb");

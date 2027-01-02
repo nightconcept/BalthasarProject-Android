@@ -1,11 +1,16 @@
 // savestate.c - see savestate.h.
+#ifndef _WIN32
+#define _DEFAULT_SOURCE 1             // (fsync, fileno)
+#endif
 #include "savestate.h"
+#include "save_durable.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <io.h>
 #endif
 
 #define MAGIC   0x53534C42u   // "BLSS"
@@ -54,6 +59,17 @@ const CtStateInfo* CtStateSlot(int slot) {
   return slot >= 0 && slot < CT_STATE_FILES && g_info[slot].used ? &g_info[slot] : NULL;
 }
 
+static int onDisk(FILE* f) {                  // out of the system's memory too, before the rename
+  if (fflush(f) != 0) return 0;
+#ifdef _WIN32
+  return _commit(_fileno(f)) == 0;
+#elif defined(__SWITCH__)
+  return 1;
+#else
+  return fsync(fileno(f)) == 0;
+#endif
+}
+
 // Written beside the slot, then put in its place: a write that stops half way leaves the state that was there.
 int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_STATE_PARTS]) {
   if (slot < 0 || slot >= CT_STATE_FILES) return 0;
@@ -65,11 +81,13 @@ int CtStateWrite(int slot, const CtStateInfo* info, const CtStatePart part[CT_ST
   for (int i = 0; i < CT_STATE_PARTS; i++) len[i] = part[i].n;
   int ok = fwrite(h, 4, 3, f) == 3 && fwrite(info, sizeof *info, 1, f) == 1 && fwrite(len, 4, CT_STATE_PARTS, f) == CT_STATE_PARTS;
   for (int i = 0; i < CT_STATE_PARTS; i++) if (ok && len[i]) ok = fwrite(part[i].p, 1, len[i], f) == len[i];
+  ok = ok && onDisk(f);
   if (fclose(f) != 0) ok = 0;
 #ifdef _WIN32
-  if (ok) ok = MoveFileExA(tmp, to, MOVEFILE_REPLACE_EXISTING) != 0;
+  if (ok) ok = MoveFileExA(tmp, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 #else
   if (ok) ok = rename(tmp, to) == 0;
+  if (ok) CtSaveFolderSync(to);
 #endif
   if (!ok) remove(tmp);
   CtStateRefresh();
