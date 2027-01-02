@@ -20,16 +20,16 @@ The Java files are in `android/app/src/main/java/org/belthasar/ct`.
 
 | | |
 | --- | --- |
-| Android application id | `org.belthasar.ct` |
-| Authority | `org.belthasar.ct.saves` |
+| Android application id | `dev.solivan.chronotriggerdefinitive` |
+| Authority | `dev.solivan.chronotriggerdefinitive.saves` |
 | App's certificate | SHA-256 `0C:43:A7:9C:FA:14:33:46:68:96:3B:A3:E8:F0:64:92:F4:0C:4B:AF:20:11:28:23:B4:DA:FA:45:13:F4:AD:95` |
 | Folder on the PC | The folder of `Belthasar.exe` / `Belthasar` (`CT_DATA_DIR` names another). macOS app: `~/Library/Application Support/BelthasarProject` |
-| Folder on Android | `Android/data/org.belthasar.ct/files`, only through the provider |
+| Folder on Android | `Android/data/dev.solivan.chronotriggerdefinitive/files`, only through the provider |
 
-**Upstream's app has the same application id and another key.** TemplarServant's `Belthasar-v1.0.0-android.apk` is
-signed with `41:EA:C9:87:9A:C1:31:1F:BE:D6:64:78:DB:F0:FB:C8:38:CE:F1:DE:DA:00:BE:76:4F:8C:13:7B:12:71:6C:96`, and has no
-provider. Ember must sync only the certificate above. Android does not install one over the other: changing from
-upstream's app to ours means uninstalling it, which deletes its saves. Copy them out first.
+The app is **Chrono Trigger Definitive Edition** ("Chrono Trigger DE" under the icon). The Java package stays
+`org.belthasar.ct`. Upstream's app, and our releases before this one, have the application id `org.belthasar.ct`; the
+two install side by side and share nothing. Ember syncs this app only: the old one has no provider. How a player's saves
+move over: [ANDROID.md](ANDROID.md#coming-from-the-app-orgbelthasarct).
 
 ### The saves
 
@@ -131,7 +131,8 @@ The game keeps no backup that it falls back to, so there is nothing else to upda
 ## Who may call
 
 One app: `dev.dgl.launcher`, signed with Ember's certificate. Both are in `android/app/build.gradle`. A test may name
-another app, only under another application id; Gradle refuses it under `org.belthasar.ct`, and refuses both test
+another app, only under another application id; Gradle refuses it under
+`dev.solivan.chronotriggerdefinitive` and `org.belthasar.ct`, and refuses both test
 properties in a release:
 
 ```sh
@@ -175,6 +176,11 @@ The saves came from the game or the tests; nobody's own.
   slot 2 on the world map by the game, and that file then loaded on Windows from the Load screen. The first image was not
   saved by a Windows battery write: it is the record the Windows game wrote into a state, with the place moved to the
   world map and the sum made again.
+- **The app of its own**: release builds of `org.belthasar.ct` and of this app, installed side by side on the emulator.
+  `tools/device/move_to_new_app.py` copied the battery, a state, the settings, the game's data and a folder; the old
+  app's files were the same after it. The new app then listed and loaded the saves, saved in the game, saved and loaded a
+  state and rewrote its settings. A real device was not tried. The provider's calls were made under a test id, which
+  shares all of its code with this one.
 - **Both builds** compile; the release APK is signed with the certificate above and shows the provider.
 
 Not tested: an arm64 device (no state was loaded on one), Ember itself, the setup screen's import by hand on a device, a

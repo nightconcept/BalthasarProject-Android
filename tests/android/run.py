@@ -135,6 +135,9 @@ def manifest():
         missing.append("queries")
     if "if (SRAM.equals(name)) SaveImport.place(" not in read(os.path.join(JAVA, "SetupActivity.java")):
         missing.append("SetupActivity's import under the lock")
+    gradle_file = read(os.path.join(ANDROID, "app", "build.gradle"))
+    if "def releasedId = 'dev.solivan.chronotriggerdefinitive'\n" not in gradle_file:
+        missing.append("the edition's own application id")
     for item in missing:
         print("FAILED  manifest and setup:", item)
     return bool(missing)
@@ -237,7 +240,8 @@ def gradle():
     caller = "-PctTestCaller=a.b=" + ":".join(["AB"] * 32)
     wrapper = os.path.join(ANDROID, "gradlew.bat" if os.name == "nt" else "gradlew")
     failed = False
-    for ids in ([], ["-PctTestId="], ["-PctTestId=org.belthasar.ct"], ["-PctTestId= org.belthasar.ct "]):
+    for ids in ([], ["-PctTestId="], ["-PctTestId=org.belthasar.ct"], ["-PctTestId= org.belthasar.ct "],
+                ["-PctTestId=dev.solivan.chronotriggerdefinitive"]):
         told = subprocess.run([wrapper, "-q", "--offline", "help", caller, *ids], cwd=ANDROID, capture_output=True, text=True)
         refused = told.returncode != 0 and "ctTestCaller needs a ctTestId" in told.stderr
         print(f"{'refused' if refused else 'FAILED  accepted'} a test caller with {ids}")

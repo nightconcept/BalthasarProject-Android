@@ -102,6 +102,9 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   `ct_assets.dat` lacks now fails.
 
 ### System
+- The Android app is Chrono Trigger Definitive Edition, an app of its own (`dev.solivan.chronotriggerdefinitive`). It
+  installs beside the earlier one, which keeps its saves; `tools/device/move_to_new_app.py` copies them over
+  (docs/ANDROID.md).
 - Ember, the owner's launcher, can sync the battery save and the save states between the PC and the Android app. A state
   from one loads on the other. A save is on the disk before it takes the old one's place, and an imported battery no longer
   deletes the old one first.

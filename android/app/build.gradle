@@ -18,15 +18,17 @@ def releaseStore = signingValue('storeFile', 'ANDROID_KEYSTORE_PATH')
 // Who may read and replace the saves (docs/ember-saves.md): Ember, by its name and the SHA-256 of its certificate. A
 // test names another app, and then the package must have another id than the one players have:
 //   gradlew assembleDebug -PctTestId=ID -PctTestCaller=PACKAGE=AA:BB:...
-def releasedId = 'org.belthasar.ct'
+// Our edition is an app of its own: it installs beside upstream's, whose id the code keeps as its package name.
+def releasedId = 'dev.solivan.chronotriggerdefinitive'
+def upstreamId = 'org.belthasar.ct'
 def testId = project.findProperty('ctTestId')?.toString()?.trim()
 def packageId = testId ?: releasedId
 def savesCaller = ['dev.dgl.launcher',
         'CC:0C:36:45:E3:EC:1A:A4:69:64:F4:25:7D:C9:1D:B7:70:87:68:53:18:34:E4:33:38:9C:0F:D0:9D:07:7B:C7']
 def testCaller = project.findProperty('ctTestCaller')?.toString()
 if (testCaller != null) {
-    if (packageId == releasedId)
-        throw new GradleException("ctTestCaller needs a ctTestId: only Ember may reach the saves of ${releasedId}")
+    if (packageId in [releasedId, upstreamId])
+        throw new GradleException("ctTestCaller needs a ctTestId of its own: only Ember may reach the saves of ${packageId}")
     if (!(testCaller ==~ /[A-Za-z][A-Za-z0-9_.]*=([0-9A-F]{2}:){31}[0-9A-F]{2}/))
         throw new GradleException('ctTestCaller is PACKAGE=AA:BB:..., the SHA-256 of its certificate')
     savesCaller = testCaller.split('=')

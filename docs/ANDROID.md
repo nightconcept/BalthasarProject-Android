@@ -3,13 +3,33 @@
 The playable host (`Belthasar`: the field, the overworld, battles, menus, sound) builds as an Android app. On-screen
 touch controls are drawn over the picture, and a Bluetooth or USB controller works too.
 
+## The app
+
+This edition's app is **Chrono Trigger Definitive Edition** ("Chrono Trigger DE" under the icon), application id
+`dev.solivan.chronotriggerdefinitive`. The Java code keeps upstream's package `org.belthasar.ct`, so that rebases stay
+easy. Upstream's app, and our releases up to now, have the id `org.belthasar.ct`: the new app installs beside them and
+shares nothing with them.
+
+### Coming from the app `org.belthasar.ct`
+
+The new app starts empty. Android lets no app and no file manager read another app's folder, so the copy is made from a
+computer with USB debugging on. **Do not uninstall the old app first: that deletes its saves.**
+
+1. Install the new app, open it once, and close both apps.
+2. `python tools/device/move_to_new_app.py SERIAL --show` says what it would copy; without `--show` it copies.
+   `adb devices` names SERIAL.
+
+It copies the battery save, the save states, the settings, the game's data and the rest of the folder, checks each file
+by SHA-256, makes it writable for the new app, and changes nothing in the old app. A different save that the new app already has stops it. Without a
+computer, only a battery save that you can reach as a file (a backup) can be chosen in the new app's first screen.
+
 ## What the APK does and does not contain
 
 - **No game data.** The APK is built DATA-FREE (`android/CMakeLists.cmake`: `CT_DATAFREE`, always), like the desktop
   release's `Belthasar`: no table made from the ROM is compiled in, so an APK built from the shapes
   (`tools/gen/shapes.py install`) holds no byte of the game, and that APK is the one a release ships
   ([RELEASE.md](RELEASE.md)). On first launch the app asks for the game's data and copies it into its data folder,
-  `Android/data/org.belthasar.ct/files/`. Every later launch goes straight to the title screen.
+  `Android/data/dev.solivan.chronotriggerdefinitive/files/`. Every later launch goes straight to the title screen.
 - **The data is made on a computer, from your own dump.** The desktop Belthasar's ROM screen
   ([ROM.md](ROM.md#the-players-start-the-rom-screen)) leaves in its data folder `ct_assets.dat` -- the game's data with
   the tables inside (`tools/gen/pack_tables.py into`) -- and, when it found a Steam copy, `ct_wide.dat` (the Steam
@@ -90,12 +110,19 @@ game's files* and pick them, all at once or one by one.
 Or push them by hand:
 
 ```bat
-adb push ct_assets.dat /sdcard/Android/data/org.belthasar.ct/files/
-adb push ct_wide.dat /sdcard/Android/data/org.belthasar.ct/files/
-adb push ct_sram.srm /sdcard/Android/data/org.belthasar.ct/files/
+adb push ct_assets.dat /sdcard/Android/data/dev.solivan.chronotriggerdefinitive/files/
+adb push ct_wide.dat /sdcard/Android/data/dev.solivan.chronotriggerdefinitive/files/
+adb push ct_sram.srm /sdcard/Android/data/dev.solivan.chronotriggerdefinitive/files/
 ```
 
-To pick other files later, clear the app's storage (Settings > Apps > Belthasar > Storage). Saves live in the same
+A file that adb wrote belongs to the shell, and the app cannot write it: the game then says NOT SAVED. After pushing a
+battery save, or any file the game writes, run this with the app closed:
+
+```bat
+adb shell chmod 666 /sdcard/Android/data/dev.solivan.chronotriggerdefinitive/files/ct_sram.srm
+```
+
+To pick other files later, clear the app's storage (Settings > Apps > Chrono Trigger Definitive Edition > Storage). Saves live in the same
 folder, so back up `ct_sram.srm` before you clear it.
 
 ## Controls
@@ -129,5 +156,5 @@ read the settings file, so the regression suite is unchanged.
 `latest.log` in the data folder holds what the desktop build prints to the console:
 
 ```bat
-adb shell cat /sdcard/Android/data/org.belthasar.ct/files/latest.log
+adb shell cat /sdcard/Android/data/dev.solivan.chronotriggerdefinitive/files/latest.log
 ```
