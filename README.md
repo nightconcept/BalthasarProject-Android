@@ -324,6 +324,7 @@ for the suite.
 | [docs/ART_PACKS.md](docs/ART_PACKS.md) | The mod that shows pictures of your own in place of the game's art: how to use a pack, how to make one |
 | [docs/WIDESCREEN.md](docs/WIDESCREEN.md) | The mods: the widescreen, the scales and the frames between, what each draws that the SNES does not |
 | [docs/ANDROID.md](docs/ANDROID.md) | The Android build (experimental) |
+| [docs/ember-saves.md](docs/ember-saves.md) | The saves Ember syncs between the PC and Android, and the Android app's provider |
 | [docs/MACOS.md](docs/MACOS.md) | The macOS build and app bundle (experimental) |
 | [docs/SWITCH.md](docs/SWITCH.md) | The Nintendo Switch homebrew build (experimental) |
 | [docs/SHADOW_PROPOSAL.md](docs/SHADOW_PROPOSAL.md) | Shadow mode: routine-level validation against the oracle |

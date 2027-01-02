@@ -102,6 +102,9 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   `ct_assets.dat` lacks now fails.
 
 ### System
+- Ember, the owner's launcher, can sync the battery save and the save states between the PC and the Android app. A state
+  from one loads on the other. A save is on the disk before it takes the old one's place, and an imported battery no longer
+  deletes the old one first.
 - When the system has no memory left for the game, or a room cannot be loaded, the game says so, writes the details to
   `ct_crash.txt` and stops, with your saves untouched. It closed without a word on entering a room, or crashed. It also no
   longer asks for the map's memory again at each room of another size.

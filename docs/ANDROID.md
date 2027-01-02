@@ -110,6 +110,8 @@ The app is set up for the AYN Odin 3 and the Retroid Pocket 5; any other control
   *Nintendo (swapped)* for Xbox.
 - **Game speed**: L2 is slower and R2 is faster, 1x to 4x, for where you are (in a fight or outside one).
 - **Save states** are `ct_state1.sav` to `ct_state5.sav`, in the same folder as `ct_sram.srm`.
+- **Sync with the PC**: the app lets Ember, the owner's launcher, read and replace the battery save and the states
+  ([ember-saves.md](ember-saves.md)).
 - **Every button** can be changed under *Controls*: select a row, press A, then the new button.
 - **Touch controls** (`src/touchpad.c`): off by default; *Overlays > Touch controls* switches them on, with their
   opacity and size. The d-pad is bottom left (eight directions; a finger may slide). A/B/X/Y are bottom right, placed as
