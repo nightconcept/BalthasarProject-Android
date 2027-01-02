@@ -102,6 +102,7 @@ Each entry is grouped by area, as the commit messages are (`battle:`, `field:`, 
   `ct_assets.dat` lacks now fails.
 
 ### System
+- Windows: the released game opens no console window beside its own.
 - The Android app is Chrono Trigger Definitive Edition, an app of its own (`dev.solivan.chronotriggerdefinitive`). It
   installs beside the earlier one, which keeps its saves; `tools/device/move_to_new_app.py` copies them over
   (docs/ANDROID.md).
