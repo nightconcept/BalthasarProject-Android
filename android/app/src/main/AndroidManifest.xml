@@ -13,6 +13,11 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Ember, which syncs the saves (docs/ember-saves.md): seen so that its certificate can be checked. -->
+    <queries>
+        <package android:name="${savesCaller}" />
+    </queries>
+
     <application
         android:label="@string/app_name"
         android:icon="@drawable/ic_launcher"
@@ -45,5 +50,13 @@
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
         </activity>
+
+        <!-- The saves, for Ember only (SaveProvider checks the caller). A process of its own: asking it loads no engine,
+             opens no window and no sound. -->
+        <provider
+            android:name=".SaveProvider"
+            android:authorities="${applicationId}.saves"
+            android:process=":saves"
+            android:exported="true" />
     </application>
 </manifest>

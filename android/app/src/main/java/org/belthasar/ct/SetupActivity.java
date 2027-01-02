@@ -218,8 +218,10 @@ public class SetupActivity extends Activity {
                     continue;
                 }
                 File to = new File(dataDir(), name);
-                if (to.exists() && !to.delete()) throw new Exception("cannot replace " + to);
-                if (!tmp.renameTo(to)) throw new Exception("cannot write " + to);
+                // Over the old one in one step, so a stop on the way leaves a whole file. A save also waits for Ember's
+                // replace and keeps the next one out (docs/ember-saves.md).
+                if (SRAM.equals(name)) SaveImport.place(tmp, to, SaveLock.of(getNoBackupFilesDir()));
+                else if (!tmp.renameTo(to)) throw new Exception("cannot write " + to);
                 report.append("Kept as ").append(name).append(".\n");
             } catch (Exception e) {
                 tmp.delete();

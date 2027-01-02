@@ -15,13 +15,37 @@ if (signingFile.exists()) {
 def signingValue = { String key, String env -> signingProps.getProperty(key) ?: System.getenv(env) }
 def releaseStore = signingValue('storeFile', 'ANDROID_KEYSTORE_PATH')
 
+// Who may read and replace the saves (docs/ember-saves.md): Ember, by its name and the SHA-256 of its certificate. A
+// test names another app, and then the package must have another id than the one players have:
+//   gradlew assembleDebug -PctTestId=ID -PctTestCaller=PACKAGE=AA:BB:...
+def releasedId = 'org.belthasar.ct'
+def testId = project.findProperty('ctTestId')?.toString()?.trim()
+def packageId = testId ?: releasedId
+def savesCaller = ['dev.dgl.launcher',
+        'CC:0C:36:45:E3:EC:1A:A4:69:64:F4:25:7D:C9:1D:B7:70:87:68:53:18:34:E4:33:38:9C:0F:D0:9D:07:7B:C7']
+def testCaller = project.findProperty('ctTestCaller')?.toString()
+if (testCaller != null) {
+    if (packageId == releasedId)
+        throw new GradleException("ctTestCaller needs a ctTestId: only Ember may reach the saves of ${releasedId}")
+    if (!(testCaller ==~ /[A-Za-z][A-Za-z0-9_.]*=([0-9A-F]{2}:){31}[0-9A-F]{2}/))
+        throw new GradleException('ctTestCaller is PACKAGE=AA:BB:..., the SHA-256 of its certificate')
+    savesCaller = testCaller.split('=')
+}
+gradle.taskGraph.whenReady { graph ->
+    if (graph.hasTask(':app:packageRelease') && (testId || testCaller != null))
+        throw new GradleException('ctTestId and ctTestCaller are for assembleDebug only')
+}
+
 android {
     namespace 'org.belthasar.ct'
     compileSdk 36
     ndkVersion '28.2.13676358'
 
     defaultConfig {
-        applicationId 'org.belthasar.ct'
+        applicationId packageId
+        buildConfigField 'String', 'SAVES_CALLER', "\"${savesCaller[0]}\""
+        buildConfigField 'String', 'SAVES_CALLER_CERTIFICATE', "\"${savesCaller[1]}\""
+        manifestPlaceholders = [savesCaller: savesCaller[0]]
         minSdk 21
         targetSdk 34
         // tools/release/package.py --android passes the release's: the commit count (it only grows, so each release
@@ -35,6 +59,9 @@ android {
                 abiFilters 'arm64-v8a', 'x86_64'
             }
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     signingConfigs {
         if (releaseStore) {
