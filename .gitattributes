@@ -1,0 +1,3 @@
+# Packages are built from LF files: the setup kit inside them is the checkout of the machine that built it.
+* text=auto eol=lf
+*.bat text eol=crlf
